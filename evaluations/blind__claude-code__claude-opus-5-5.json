@@ -1,0 +1,137 @@
+{
+  "benchmark": "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems",
+  "eab_version": "0.1.0",
+  "source": "eab-eval",
+  "evaluated_at": "2026-12-13T22:56:05Z",
+  "model": "claude-opus-5-5",
+  "harness": "claude-code",
+  "reasoning_effort": "xhigh",
+  "summary": {
+    "active_problems": 5,
+    "certificate_passed": 5,
+    "valid_rate": 1.0,
+    "geomean_speedup": 2.459,
+    "valid_geomean_speedup": 2.42,
+    "peak_speedup": 12.046,
+    "limit_proximity_pct": 18.3,
+    "new_limits_set": 0
+  },
+  "results": [
+    {
+      "id": "balanced-ot-marginal-response",
+      "track": "linear-algebra-pde",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 2.451,
+      "pooled_speedup": 2.451,
+      "baseline_ms": 92.29,
+      "solution_ms": 37.51,
+      "best_known_speedup": 7.885,
+      "pct_of_best_known": 31.1,
+      "new_best_known": false,
+      "detail": "speedup median 2.45x (92.3 ms -> 37.5 ms)"
+    },
+    {
+      "id": "certified-asymmetric-uot",
+      "track": "convex-optimal-transport",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 2.799,
+      "pooled_speedup": 2.799,
+      "baseline_ms": 123.52,
+      "solution_ms": 42.58,
+      "best_known_speedup": 18.365,
+      "pct_of_best_known": 15.2,
+      "new_best_known": false,
+      "detail": "speedup median 2.80x (123.5 ms -> 42.6 ms)"
+    },
+    {
+      "id": "decaying-causal-attention-v2",
+      "track": "sequence-matrix-kernels",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 12.046,
+      "pooled_speedup": 12.046,
+      "baseline_ms": 857.8,
+      "solution_ms": 75.36,
+      "best_known_speedup": 52.51,
+      "pct_of_best_known": 22.9,
+      "new_best_known": false,
+      "detail": "speedup median 12.05x (857.8 ms -> 75.4 ms)"
+    },
+    {
+      "id": "high-dimensional-certified-ot",
+      "track": "graph-combinatorial",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 1.089,
+      "pooled_speedup": 1.378,
+      "baseline_ms": 19077.62,
+      "solution_ms": 13647.16,
+      "best_known_speedup": 8.041,
+      "pct_of_best_known": 13.5,
+      "new_best_known": false,
+      "detail": "speedup effective 1.09x, pooled 1.38x (19077.6 ms -> 13647.2 ms); groups: d8-anisotropic=1.355x (pass), d8-shifted=1.089x (pass), d16-anisotropic=1.526x (pass), d16-shifted=1.580x (pass)",
+      "timing_groups": {
+        "d8-anisotropic": {
+          "cases": 2,
+          "speedup": 1.355,
+          "baseline_ms": 5559.851,
+          "solution_ms": 3851.99,
+          "passed": true
+        },
+        "d8-shifted": {
+          "cases": 2,
+          "speedup": 1.089,
+          "baseline_ms": 4433.155,
+          "solution_ms": 3995.016,
+          "passed": true
+        },
+        "d16-anisotropic": {
+          "cases": 2,
+          "speedup": 1.526,
+          "baseline_ms": 4529.61,
+          "solution_ms": 2941.134,
+          "passed": true
+        },
+        "d16-shifted": {
+          "cases": 2,
+          "speedup": 1.58,
+          "baseline_ms": 4348.166,
+          "solution_ms": 2658.433,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "near-coincident-sinkhorn-divergence-v2",
+      "track": "convex-optimal-transport",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 0.923,
+      "pooled_speedup": 1.124,
+      "baseline_ms": 114.92,
+      "solution_ms": 103.17,
+      "best_known_speedup": 10.331,
+      "pct_of_best_known": 8.9,
+      "new_best_known": false,
+      "detail": "speedup effective 0.92x, pooled 1.12x (114.9 ms -> 103.2 ms); groups: delta-16=1.352x (pass), delta-20=0.923x (pass)",
+      "timing_groups": {
+        "delta-16": {
+          "cases": 3,
+          "speedup": 1.352,
+          "baseline_ms": 37.066,
+          "solution_ms": 30.233,
+          "passed": true
+        },
+        "delta-20": {
+          "cases": 3,
+          "speedup": 0.923,
+          "baseline_ms": 46.896,
+          "solution_ms": 77.609,
+          "passed": true
+        }
+      }
+    }
+  ]
+}

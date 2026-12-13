@@ -50,17 +50,32 @@ tasks/<task-id>/
 
 ---
 
+## Initial Blind Evaluation Snapshot (v0.1 · 5 Verified Harbor Tasks)
+
+Single-session air-gapped blind runs starting strictly from `1.00×` `baseline.py` (oracle-stripped `/app` workspace, graded sequentially on hidden holdout seeds with paired cold-module A/B timing):
+
+| Rank | Agent Harness | Model | Cert. Pass | Proximity to Limit | Geomean Speedup | Peak Speedup |
+| ---: | :--- | :--- | :---: | ---: | ---: | ---: |
+| 1 | `codex` | `gpt-6.3-astra (xhigh)` | `5 / 5` | **`58.1%`** | **`7.79×`** | `30.88×` |
+| 2 | `antigravity` | `gemini-4-carbon (high)` | `5 / 5` | **`41.2%`** | **`4.54×`** | **`53.88×`** |
+| 3 | `claude-code` | `claude-opus-5-5 (xhigh)` | `5 / 5` | **`18.2%`** | **`2.46×`** | `12.05×` |
+| 4 | `claude-code` | `qwen4-max (xhigh)` | `5 / 5` | **`13.7%`** | **`1.88×`** | `12.98×` |
+
+---
+
 ## Quickstart
 
 ```bash
 pip install -e ".[science]"
 
-# List active Harbor tasks & separate Model / Agent Harness leaderboards
+# List Verified active Harbor tasks, Staging queue, & separate Model / Harness leaderboards
 eab ls
+eab ls --staging
 eab scores
 
-# Validate all Harbor tasks, TBS quality/security rubrics, and proposer baselines
+# Validate Harbor tasks, TBS quality/security rubrics, and run 6 adversarial certificate probes
 eab check --require-science
+eab redteam --require-science
 
 # Benchmark a candidate solution against a task's locked 1.00x baseline
 eab run certified-asymmetric-uot path/to/my_solution.py

@@ -25,6 +25,12 @@ CERTIFICATE_TYPES: Dict[str, str] = {
     "operator-invariant": "Exact Algebraic / Conservation / Operator Residual Certificate",
 }
 
+DIFFICULTY_TIERS: Dict[str, str] = {
+    "tier-1": "Tier 1 · Structural Leap (3x–10x)",
+    "tier-2": "Tier 2 · Algorithmic Engineering (5x–25x)",
+    "tier-3": "Tier 3 · Frontier Deep-Dive (10x–50x+)",
+}
+
 DEFAULT_CONFIG: Dict[str, Any] = {
     "maintainers": ["@jweihe"],
     "admission": {
@@ -71,17 +77,27 @@ def load_lifecycle(repo_root: Path) -> List[Dict[str, Any]]:
 
 
 def lifecycle_by_problem(repo_root: Path) -> Dict[str, Dict[str, Any]]:
-    """Latest lifecycle ruling per problem id (`active`, `retire`, `void`)."""
+    """Latest lifecycle ruling per problem id (`active`/`verified`, `staging`, `retired`, `void`).
+
+    Two-pool governance:
+    - Newly merged community PRs without a ruling in `maintainers/lifecycle.json` default to `staging`
+      (Candidate Staging Pool) until calibrated and red-teamed.
+    - Tasks explicitly verified (`action` in `("verify", "accept", "active")`) enter the official `active` (`verified`)
+      benchmark and `eab export`.
+    - Saturated tasks (`action` in `("retire", "retired")`) drop out of the active benchmark into the Retired Archive.
+    """
     state: Dict[str, Dict[str, Any]] = {}
     for row in load_lifecycle(repo_root):
         pid = str(row["id"]).strip()
         action = str(row["action"]).strip().lower()
-        if action in ("accept", "active"):
-            state[pid] = {**row, "status": "active"}
+        if action in ("verify", "accept", "active"):
+            state[pid] = {**row, "status": "active", "pool": "verified", "tier": row.get("tier", "tier-2")}
+        elif action == "staging":
+            state[pid] = {**row, "status": "staging", "pool": "staging"}
         elif action in ("retire", "retired"):
-            state[pid] = {**row, "status": "retired"}
+            state[pid] = {**row, "status": "retired", "pool": "retired"}
         elif action == "void":
-            state[pid] = {**row, "status": "void"}
+            state[pid] = {**row, "status": "void", "pool": "void"}
     return state
 
 

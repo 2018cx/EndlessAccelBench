@@ -13,6 +13,7 @@ from eab.cli import main as cli_main
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.harbor import audit_tbs_quality_gates, parse_toml_simple
 from eab.problem import discover_problem_dirs, load_problem, validate_problem
+from eab.redteam import redteam_problem
 from eab.sandbox import lint_sandbox_ast
 from eab.site import build_site
 
@@ -217,6 +218,54 @@ class TestEndlessAccelBench(unittest.TestCase):
             ev = evaluate_attempts(attempts, mini_root, model="gpt-6.3-astra", harness="minimal-scaffold")
             self.assertEqual(ev["summary"]["certificate_passed"], 1)
             self.assertGreater(ev["summary"]["geomean_speedup"], 2.0)
+
+            # Red-team passes on the tight `1e-10` certificate
+            rec_tight = load_problem(tdir)
+            rt_tight = redteam_problem(rec_tight)
+            self.assertTrue(rt_tight["ok"])
+            self.assertEqual(len(rt_tight["probes_passed"]), 6)
+
+            # Red-team catches a loose `1e-2` tolerance loophole
+            loose_task = fast_task.replace("1e-10", "1e-2")
+            (tdir / "tests" / "task.py").write_text(loose_task, encoding="utf-8")
+            rt_loose = redteam_problem(load_problem(tdir))
+            self.assertFalse(rt_loose["ok"])
+            self.assertTrue(any("perturbation" in f for f in rt_loose["failures"]))
+
+    def test_two_pool_staging_to_verified_promotion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO_ROOT,
+                work,
+                ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
+            )
+            # Add an uncalibrated community task -> should land in `staging`, excluded from `active` and `export`
+            stg_dir = work / "tasks" / "community-staging-task"
+            shutil.copytree(work / "tasks" / "certified-asymmetric-uot", stg_dir)
+            snap = load_benchmark_snapshot(work)
+            self.assertEqual(snap["counts"]["active"], 5)
+            self.assertEqual(snap["counts"]["staging"], 1)
+            rel_dir = Path(tmp) / "rel"
+            manifest = export_release(work, rel_dir)
+            self.assertEqual(manifest["active_exported"], 5)
+            self.assertFalse((rel_dir / "tasks" / "community-staging-task").exists())
+
+            # Promote to `verified`
+            life_path = work / "maintainers" / "lifecycle.json"
+            life = json.loads(life_path.read_text(encoding="utf-8"))
+            life["decisions"].append({
+                "id": "community-staging-task",
+                "action": "verify",
+                "tier": "tier-2",
+                "reviewer": "@jweihe",
+                "note": "Calibrated and promoted.",
+                "date": "2026-12-15T00:00:00Z",
+            })
+            life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
+            snap2 = load_benchmark_snapshot(work)
+            self.assertEqual(snap2["counts"]["active"], 6)
+            self.assertEqual(snap2["counts"]["staging"], 0)
 
 
 if __name__ == "__main__":

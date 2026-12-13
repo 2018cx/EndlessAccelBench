@@ -29,6 +29,8 @@ jobs:
         run: eab review --base "origin/$BASE_REF" --author "$AUTHOR" --json referee-verdict.json
       - name: Validate all Harbor tasks and baselines
         run: eab check --require-science
+      - name: Adversarial certificate red-team audit
+        run: eab redteam --require-science
       - name: Smoke-test Harbor verifier contract (reward.txt & reward.json)
         run: |
           TMP_DIR="$(mktemp -d)"

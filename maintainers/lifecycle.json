@@ -2,37 +2,42 @@
   "decisions": [
     {
       "id": "decaying-causal-attention-v2",
-      "action": "accept",
+      "action": "verify",
+      "tier": "tier-3",
       "reviewer": "@jweihe",
-      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (1e-9 L-inf exact RoPE 2nd-order Taylor operator).",
       "date": "2026-12-14T00:00:00Z"
     },
     {
       "id": "near-coincident-sinkhorn-divergence-v2",
-      "action": "accept",
+      "action": "verify",
+      "tier": "tier-3",
       "reviewer": "@jweihe",
-      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (49-digit Decimal 5e-12 relative-error oracle).",
       "date": "2026-12-14T00:00:00Z"
     },
     {
       "id": "high-dimensional-certified-ot",
-      "action": "accept",
+      "action": "verify",
+      "tier": "tier-3",
       "reviewer": "@jweihe",
-      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (exact 2^-42 binary-rational tree + zero LP duality gap).",
       "date": "2026-12-14T00:00:00Z"
     },
     {
       "id": "balanced-ot-marginal-response",
-      "action": "accept",
+      "action": "verify",
+      "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (3e-9 marginal + 2e-8 KKT implicit tangent residual).",
       "date": "2026-12-14T00:00:00Z"
     },
     {
       "id": "certified-asymmetric-uot",
-      "action": "accept",
+      "action": "verify",
+      "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (Fenchel-Rockafellar primal-dual KL gap <= 1e-11*scale).",
       "date": "2026-12-14T00:00:00Z"
     }
   ]

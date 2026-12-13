@@ -85,6 +85,9 @@
     "claude-opus-5-5": {
       "aliases": ["opus 5.5", "claude opus 5.5"]
     },
+    "claude-sonnet-5-5": {
+      "aliases": ["sonnet 5.5", "claude sonnet 5.5"]
+    },
     "claude-sonnet-5": {
       "aliases": ["sonnet 5", "claude sonnet 5"]
     },
@@ -93,6 +96,21 @@
     },
     "swe-2.1-max": {
       "aliases": ["swe 2.1 max"]
+    },
+    "qwen4-max": {
+      "aliases": ["qwen 4 max"]
+    },
+    "deepseek-v4.1-flash": {
+      "aliases": ["deepseek v4.1 flash"]
+    },
+    "kimi-k3.1-pro": {
+      "aliases": ["kimi k3.1 pro"]
+    },
+    "grok-4.3": {
+      "aliases": ["grok 4.3"]
+    },
+    "gemini-4-argon": {
+      "aliases": ["gemini 4 argon"]
     },
     "deepseek-r1": {
       "aliases": ["deepseek r1"]

@@ -22,7 +22,7 @@ import subprocess
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from eab import CANARY, PROJECT_NAME, PROJECT_SUBTITLE, PROJECT_TITLE, __version__
-from eab.config import CERTIFICATE_TYPES, lifecycle_by_problem, load_config, load_recorded_speedups
+from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS, lifecycle_by_problem, load_config, load_recorded_speedups
 from eab.problem import (
     ORACLE_SOLUTION_REL,
     TASK_TOML_FILE,
@@ -111,10 +111,19 @@ def load_saved_evaluations(repo_root: Path) -> List[Dict[str, Any]]:
 def _build_entity_boards(
     active_problems: List[Dict[str, Any]],
     eval_runs: List[Dict[str, Any]],
+    *,
+    include_arena_records: bool = True,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Build separate Models, Harnesses, Model×Harness Pairs, and Solvers leaderboards over active problems."""
     active_ids = [p["id"] for p in active_problems]
     best_by_pid: Dict[str, float] = {p["id"]: max(1.0, float(p.get("best_known_speedup") or 1.0)) for p in active_problems}
+    for run in eval_runs:
+        for row in run.get("results", ()):
+            if row.get("certificate_passed"):
+                pid = str(row.get("id") or "")
+                sp = float(row.get("effective_speedup") or 0.0)
+                if pid in best_by_pid and sp > best_by_pid[pid]:
+                    best_by_pid[pid] = round(sp, 3)
     n_active = len(active_ids)
 
     model_best: Dict[str, Dict[str, float]] = {}
@@ -156,18 +165,19 @@ def _build_entity_boards(
                 s_entry["agents"].add(agent_badge)
 
     # 1. Verified arena records (`solution.py` + `maintainers/records.json`)
-    for p in active_problems:
-        for rec in p.get("records", ()):
-            sp = float(rec.get("effective_speedup") or 0.0)
-            _record_attempt(
-                p["id"],
-                sp,
-                rec.get("harnesses", ()),
-                rec.get("models", ()),
-                [tuple(pair) for pair in rec.get("pairs", ()) if len(pair) == 2],
-                solver=str(rec.get("solver") or ""),
-                agent_badge=str(rec.get("badge") or ""),
-            )
+    if include_arena_records:
+        for p in active_problems:
+            for rec in p.get("records", ()):
+                sp = float(rec.get("effective_speedup") or 0.0)
+                _record_attempt(
+                    p["id"],
+                    sp,
+                    rec.get("harnesses", ()),
+                    rec.get("models", ()),
+                    [tuple(pair) for pair in rec.get("pairs", ()) if len(pair) == 2],
+                    solver=str(rec.get("solver") or ""),
+                    agent_badge=str(rec.get("badge") or ""),
+                )
 
     # 2. Standardized evaluation runs (`evaluations/*.json`)
     for run in eval_runs:
@@ -180,8 +190,6 @@ def _build_entity_boards(
                 continue
             pid = str(row.get("id") or "")
             sp = float(row.get("effective_speedup") or 0.0)
-            if pid in best_by_pid and sp > best_by_pid[pid]:
-                best_by_pid[pid] = round(sp, 3)
             _record_attempt(
                 pid,
                 sp,
@@ -300,12 +308,18 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
     problems: List[Dict[str, Any]] = []
     proposer_stats: Dict[str, Dict[str, Any]] = {}
 
+    has_lifecycle_file = (repo_root / "maintainers" / "lifecycle.json").is_file()
+    default_unruled_status = "staging" if has_lifecycle_file else "active"
+
     for pdir in discover_problem_dirs(repo_root):
         rec = load_problem(pdir, allowed_tracks=tracks)
         life = lifecycle.get(rec.id, {})
-        status = life.get("status", "active")
+        status = life.get("status", default_unruled_status)
         if status == "void":
             continue
+        pool = "verified" if status == "active" else status
+        tier = str(life.get("tier") or ("tier-3" if rec.difficulty == "frontier" else "tier-2"))
+        tier_label = DIFFICULTY_TIERS.get(tier, tier)
 
         rel_toml = f"tasks/{rec.id}/{TASK_TOML_FILE}"
         opened_at = added_dates.get(rel_toml, as_of)
@@ -404,7 +418,10 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
             "description": rec.description,
             "statement": rec.readme_body,
             "instruction": rec.instruction,
-            "status": status,  # "active" | "retired"
+            "status": status,  # "active" | "staging" | "retired"
+            "pool": pool,      # "verified" | "staging" | "retired"
+            "tier": tier,
+            "tier_label": tier_label,
             "opened_at": opened_at,
             "track": rec.track,
             "track_label": tracks.get(rec.track, rec.track),
@@ -467,9 +484,15 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
             p_stat["badges"].add(item["proposer_badge"])
 
     active_problems = [p for p in problems if p["status"] == "active"]
+    staging_problems = [p for p in problems if p["status"] == "staging"]
     retired_problems = [p for p in problems if p["status"] == "retired"]
 
-    models_board, harnesses_board, pairs_board, solvers_board = _build_entity_boards(active_problems, eval_runs)
+    models_board, harnesses_board, pairs_board, solvers_board = _build_entity_boards(
+        active_problems, eval_runs, include_arena_records=True
+    )
+    blind_models, blind_harnesses, blind_pairs, _ = _build_entity_boards(
+        active_problems, eval_runs, include_arena_records=False
+    )
 
     proposers_board = [
         {
@@ -511,6 +534,7 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
         "canary": CANARY,
         "counts": {
             "active": len(active_problems),
+            "staging": len(staging_problems),
             "retired": len(retired_problems),
             "total": len(problems),
             "tracks_covered": sum(1 for t in track_summary if t["active_count"] > 0),
@@ -522,8 +546,12 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
         "tracks": track_summary,
         "problems": problems,
         "active_problems": active_problems,
+        "staging_problems": staging_problems,
         "retired_problems": retired_problems,
         "leaderboards": {
+            "blind_models": blind_models,
+            "blind_harnesses": blind_harnesses,
+            "blind_pairs": blind_pairs,
             "models": models_board,
             "harnesses": harnesses_board,
             "pairs": pairs_board,

@@ -10,8 +10,9 @@ from typing import Any, Dict, List, Optional
 
 from eab import CANARY, PROJECT_TITLE, __version__
 from eab.benchmark import load_benchmark_snapshot, now_iso
-from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, is_maintainer, load_config
+from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, DIFFICULTY_TIERS, is_maintainer, load_config
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
+from eab.redteam import redteam_problem
 from eab.harbor import (
     CONTAINER_EVALUATE_PY,
     DOCKERFILE_TEMPLATE,
@@ -57,12 +58,15 @@ def cmd_ls(args: argparse.Namespace) -> int:
     if args.retired:
         rows = snap["retired_problems"]
         hdr = f"EndlessAccelBench — Retired / Saturated Tasks ({len(rows)})"
+    elif args.staging:
+        rows = snap.get("staging_problems", [])
+        hdr = f"EndlessAccelBench — Staging / Candidate Pool ({len(rows)})"
     elif args.all:
         rows = snap["problems"]
         hdr = f"EndlessAccelBench — All Tasks ({len(rows)})"
     else:
         rows = snap["active_problems"]
-        hdr = f"EndlessAccelBench — Active Harbor Tasks ({len(rows)})"
+        hdr = f"EndlessAccelBench — Verified Active Harbor Tasks ({len(rows)})"
 
     if args.track:
         rows = [r for r in rows if r["track"] == args.track]
@@ -281,7 +285,33 @@ def cmd_scores(args: argparse.Namespace) -> int:
     )
     print("Metrics: Raw Speedup (x) over proposer's 1.00x baseline & Proximity (%) to Best-Known Limit\n")
 
-    print("Models Leaderboard")
+    blind_m = boards.get("blind_models") or []
+    blind_h = boards.get("blind_harnesses") or []
+    blind_p = boards.get("blind_pairs") or []
+    if blind_m:
+        print("Controlled Blind Evaluation — Models Leaderboard")
+        for idx, r in enumerate(blind_m, start=1):
+            print(
+                f"  {idx:2d}. {r['model']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+            )
+        print("\nControlled Blind Evaluation — Agent Harnesses Leaderboard")
+        for idx, r in enumerate(blind_h, start=1):
+            print(
+                f"  {idx:2d}. {r['harness']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+            )
+        print("\nControlled Blind Evaluation — Model x Harness Pairs")
+        for idx, r in enumerate(blind_p, start=1):
+            print(
+                f"  {idx:2d}. {r['pair']:36s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
+            )
+        print("")
+
+    print("All-Time Open Arena — Models Leaderboard")
     for idx, r in enumerate(boards["models"], start=1):
         print(
             f"  {idx:2d}. {r['model']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
@@ -380,6 +410,59 @@ def _append_lifecycle(root: Path, row: Dict[str, Any]) -> Path:
     return path
 
 
+def cmd_redteam(args: argparse.Namespace) -> int:
+    root = _find_repo_root()
+    cfg = load_config(root)
+    dirs = [_resolve_task_dir(root, tid) for tid in args.tasks] if args.tasks else discover_problem_dirs(root)
+    if not dirs:
+        print("No Harbor tasks found under tasks/.")
+        return 0
+    failures = 0
+    for tdir in dirs:
+        pid = tdir.name
+        try:
+            rec = load_problem(tdir, allowed_tracks=cfg["tracks"])
+            rt = redteam_problem(rec, allow_missing_science=not args.require_science)
+            for w in rt.get("warnings", ()):
+                print(f"[WARN] {w}")
+            if rt.get("skipped_missing"):
+                print(f"[SKIP] {pid}: skipped runtime probes ({rt['skipped_missing']} not installed)")
+                continue
+            if not rt["ok"]:
+                failures += 1
+                print(f"[FAIL] {pid}: {'; '.join(rt['failures'])}", file=sys.stderr)
+            else:
+                n_p = len(rt["probes_passed"])
+                print(f"[PASS] {pid:40s}  {n_p}/{n_p} adversarial certificate probes rejected cleanly")
+        except Exception as exc:  # noqa: BLE001
+            failures += 1
+            print(f"[FAIL] {pid}: {exc}", file=sys.stderr)
+    print(f"Red-teamed {len(dirs)} Harbor task(s): {failures} failure(s).")
+    return 1 if failures else 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    root = _find_repo_root()
+    cfg = load_config(root)
+    if not is_maintainer(cfg, args.reviewer):
+        raise SystemExit(f"eab: {args.reviewer} is not listed in eab.json maintainers.")
+    tdir = _resolve_task_dir(root, args.task_id)
+    rec = load_problem(tdir, allowed_tracks=cfg["tracks"])
+    rt = redteam_problem(rec, allow_missing_science=True)
+    if not rt["ok"]:
+        raise SystemExit(f"eab: {rec.id} failed redteam probes and cannot enter Verified: {'; '.join(rt['failures'])}")
+    row: Dict[str, Any] = {
+        "id": tdir.name,
+        "action": "verify",
+        "tier": args.tier,
+        "reviewer": args.reviewer,
+        "note": args.note,
+    }
+    path = _append_lifecycle(root, row)
+    print(f"Promoted {tdir.name} to Verified ({args.tier}) in {path.relative_to(root)}.")
+    return 0
+
+
 def cmd_retire(args: argparse.Namespace) -> int:
     root = _find_repo_root()
     cfg = load_config(root)
@@ -469,11 +552,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"eab {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    p_ls = sub.add_parser("ls", help="List active (or retired) Harbor benchmark tasks")
+    p_ls = sub.add_parser("ls", help="List Verified active, Staging candidate, or Retired Harbor tasks")
+    p_ls.add_argument("--staging", action="store_true", help="Show Staging / Candidate pool tasks awaiting calibration")
     p_ls.add_argument("--retired", action="store_true", help="Show retired/saturated tasks only")
-    p_ls.add_argument("--all", action="store_true", help="Show both active and retired tasks")
+    p_ls.add_argument("--all", action="store_true", help="Show all non-void tasks")
     p_ls.add_argument("--track", default="", help="Filter by domain track slug")
     p_ls.set_defaults(func=cmd_ls)
+
+    p_rt = sub.add_parser("redteam", help="Run 6 adversarial fault-injection probes against task verify() certificates")
+    p_rt.add_argument("tasks", nargs="*", help="Optional task IDs (defaults to all tasks)")
+    p_rt.add_argument("--require-science", action="store_true", help="Fail if numpy/scipy are missing")
+    p_rt.set_defaults(func=cmd_redteam)
+
+    p_ver = sub.add_parser("verify", help="Promote a calibrated Staging task into the Verified active benchmark")
+    p_ver.add_argument("task_id", help="Task ID to promote")
+    p_ver.add_argument("--tier", default="tier-2", choices=sorted(DIFFICULTY_TIERS), help="Calibrated difficulty tier")
+    p_ver.add_argument("--reviewer", required=True, help="Maintainer handle (@handle)")
+    p_ver.add_argument("--note", default="", help="Calibration & red-team summary")
+    p_ver.set_defaults(func=cmd_verify)
 
     p_chk = sub.add_parser("check", help="Validate Harbor tasks, TBS quality/security gates, baselines, and oracles")
     p_chk.add_argument("tasks", nargs="*", help="Optional task IDs (defaults to all tasks)")

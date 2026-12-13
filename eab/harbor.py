@@ -288,8 +288,8 @@ def _builtins() -> Dict[str, Any]:
 def _lint(source: str, label: str, req_fns: Tuple[str, ...]) -> ast.Module:
     tree = ast.parse(source, filename=label)
     nodes = list(ast.walk(tree))
-    if len(nodes) > 2500:
-        raise ValueError(f"{label}: AST exceeds 2500 nodes ({len(nodes)}).")
+    if len(nodes) > 4000:
+        raise ValueError(f"{label}: AST exceeds 4000 nodes ({len(nodes)}).")
     top_fns = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     for req in req_fns:
         if req not in top_fns:

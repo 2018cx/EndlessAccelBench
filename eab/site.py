@@ -152,6 +152,12 @@ def _render_task_card(p: Dict[str, Any]) -> str:
         timing_str = "baseline 1.00×"
 
     holder_str = f'by {leader["solver"]} ({leader["badge"]})' if leader else "awaiting first >1.0× record"
+    pool_badge = (
+        '<span class="badge badge-accent">Verified</span>'
+        if p.get("pool") == "verified"
+        else ('<span class="badge badge-amber">Staging</span>' if p.get("pool") == "staging" else "")
+    )
+    tier_badge = f'<span class="badge">{_esc(p.get("tier_label", ""))}</span>' if p.get("tier_label") else ""
     groups_badge = (
         f'<span class="badge">groups: {_esc(", ".join(p["timing_groups"]))}</span>'
         if p.get("timing_groups")
@@ -171,8 +177,10 @@ def _render_task_card(p: Dict[str, Any]) -> str:
         f'<div class="task-id">{_esc(p["id"])}</div>'
         f'<div class="task-desc">{_esc(p["description"])}</div>'
         '<div class="task-tags">'
+        f"{pool_badge}"
         f'<span class="badge badge-blue">{_esc(p["track_label"])}</span>'
         f'<span class="badge badge-accent">{_esc(p["certificate_label"])}</span>'
+        f"{tier_badge}"
         f'<span class="badge">proposer: {_esc(p["proposer"])}</span>'
         f"{groups_badge}"
         "</div>"
@@ -204,9 +212,16 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
 
     counts = snap["counts"]
     active = snap["active_problems"]
+    staging = snap.get("staging_problems", [])
     retired = snap["retired_problems"]
     boards = snap["leaderboards"]
-    peak_overall = max((p["best_known_speedup"] for p in active), default=1.0)
+    blind_models = boards.get("blind_models") or boards["models"]
+    blind_harnesses = boards.get("blind_harnesses") or boards["harnesses"]
+    blind_pairs = boards.get("blind_pairs") or boards["pairs"]
+    peak_overall = max(
+        [*(p["best_known_speedup"] for p in active), *(r["peak_speedup"] for r in blind_pairs)],
+        default=1.0,
+    )
 
     tracks_html = "".join(
         '<div class="track-card">'
@@ -220,6 +235,16 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
     )
 
     tasks_html = "".join(_render_task_card(p) for p in active)
+    staging_section = ""
+    if staging:
+        stg_cards = "".join(_render_task_card(p) for p in staging)
+        staging_section = (
+            "<section>"
+            '<div class="sec-hdr"><h2>Staging / Candidate Queue</h2>'
+            '<span class="sec-sub">Community PRs awaiting adversarial red-teaming &amp; multi-agent calibration before entering Verified</span></div>'
+            f'<div class="task-list">{stg_cards}</div>'
+            "</section>"
+        )
     retired_section = ""
     if retired:
         ret_cards = "".join(_render_task_card(p) for p in retired)
@@ -273,26 +298,28 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
       <div class="stats">
         <div class="stat"><div class="stat-val">{counts["active"]}</div><div class="stat-lbl">Active Harbor Tasks</div></div>
         <div class="stat"><div class="stat-val">{peak_overall:.2f}×</div><div class="stat-lbl">Highest Verified Speedup</div></div>
-        <div class="stat"><div class="stat-val">{counts["models_ranked"]}</div><div class="stat-lbl">Models Ranked</div></div>
-        <div class="stat"><div class="stat-val">{counts["harnesses_ranked"]}</div><div class="stat-lbl">Agent Harnesses Ranked</div></div>
+        <div class="stat"><div class="stat-val">{len(blind_models)}</div><div class="stat-lbl">Blind-Evaluated Models</div></div>
+        <div class="stat"><div class="stat-val">{len(blind_harnesses)}</div><div class="stat-lbl">Blind-Evaluated Harnesses</div></div>
         <div class="stat"><div class="stat-val">{counts["tracks_covered"]}/{counts["tracks_total"]}</div><div class="stat-lbl">Domain Tracks Seeded</div></div>
       </div>
     </header>
 
     <section id="leaderboards">
       <div class="sec-hdr">
-        <h2>Leaderboards: Models &amp; Agent Harnesses</h2>
-        <span class="sec-sub">Ranked by Proximity to Best-Known Speedup Limit (%) and Raw Geometric-Mean Speedup (×) over 1.00× Baseline</span>
+        <h2>Controlled Blind Leaderboards: Models &amp; Agent Harnesses</h2>
+        <span class="sec-sub">Single-session air-gapped blind runs from <code>1.00×</code> baseline, ranked by Proximity to Best-Known Limit (%) &amp; Geomean Speedup (×)</span>
       </div>
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" onclick="switchTab('models', this)">Models ({len(boards["models"])})</button>
-        <button class="tab-btn" onclick="switchTab('harnesses', this)">Agent Harnesses ({len(boards["harnesses"])})</button>
-        <button class="tab-btn" onclick="switchTab('pairs', this)">Model × Harness ({len(boards["pairs"])})</button>
+        <button class="tab-btn active" onclick="switchTab('models', this)">Models ({len(blind_models)})</button>
+        <button class="tab-btn" onclick="switchTab('harnesses', this)">Agent Harnesses ({len(blind_harnesses)})</button>
+        <button class="tab-btn" onclick="switchTab('pairs', this)">Model × Harness ({len(blind_pairs)})</button>
+        <button class="tab-btn" onclick="switchTab('arena', this)">All-Time Arena Limits ({len(boards["pairs"])})</button>
         <button class="tab-btn" onclick="switchTab('contributors', this)">Contributors ({len(boards["proposers"]) + len(boards["solvers"])})</button>
       </div>
-      <div id="panel-models" class="panel active">{_render_models_table(boards["models"])}</div>
-      <div id="panel-harnesses" class="panel">{_render_harnesses_table(boards["harnesses"])}</div>
-      <div id="panel-pairs" class="panel">{_render_pairs_table(boards["pairs"])}</div>
+      <div id="panel-models" class="panel active">{_render_models_table(blind_models)}</div>
+      <div id="panel-harnesses" class="panel">{_render_harnesses_table(blind_harnesses)}</div>
+      <div id="panel-pairs" class="panel">{_render_pairs_table(blind_pairs)}</div>
+      <div id="panel-arena" class="panel">{_render_pairs_table(boards["pairs"])}</div>
       <div id="panel-contributors" class="panel">{_render_contributors_table(boards["proposers"], boards["solvers"])}</div>
     </section>
 
@@ -341,6 +368,7 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
       </div>
     </section>
 
+    {staging_section}
     {retired_section}
 
     <footer>

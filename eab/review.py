@@ -18,6 +18,7 @@ from eab.problem import (
     parse_solution_meta,
     validate_problem,
 )
+from eab.redteam import redteam_problem
 
 ALLOWED_TASK_RELPATHS = frozenset((*REQUIRED_HARBOR_PATHS, ORACLE_SOLUTION_REL))
 SPEC_RELPATHS = frozenset(REQUIRED_HARBOR_PATHS) - {"solution/solve.sh"}
@@ -132,7 +133,12 @@ def review_pull_request(
                 )
             try:
                 val = validate_problem(rec, run_bench=True, min_baseline_batch_s=min_base_s)
-                checked_problems.append(f"{pid} ({val['baseline_ms']:.1f} ms baseline)")
+                rt = redteam_problem(rec)
+                warnings.extend(rt.get("warnings", ()))
+                if not rt["ok"]:
+                    errors.append(f"`{pid}` failed adversarial certificate red-team: {'; '.join(rt['failures'])}")
+                    continue
+                checked_problems.append(f"{pid} ({val['baseline_ms']:.1f} ms baseline, 6/6 red-team probes passed)")
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"`{pid}` failed TBS/Harbor validation: {exc}")
                 continue

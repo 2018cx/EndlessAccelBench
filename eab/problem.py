@@ -174,8 +174,8 @@ def load_problem(
     if not (5 <= rounds <= 21):
         raise ValueError(f"{pid}/{TESTS_TASK_REL}: `ROUNDS` must be between 5 and 21, got {rounds}.")
     time_limit_s = float(task_consts.get("TIME_LIMIT_S", 20.0))
-    if not (1.0 <= time_limit_s <= 60.0):
-        raise ValueError(f"{pid}/{TESTS_TASK_REL}: `TIME_LIMIT_S` must be between 1 and 60 seconds.")
+    if not (1.0 <= time_limit_s <= 180.0):
+        raise ValueError(f"{pid}/{TESTS_TASK_REL}: `TIME_LIMIT_S` must be between 1 and 180 seconds.")
 
     formalizer = str(meta.get("formalizer") or task_consts.get("FORMALIZER") or base_consts.get("FORMALIZER") or proposer).strip()
     check_handle(formalizer, "FORMALIZER", f"{pid}/{TASK_TOML_FILE}")

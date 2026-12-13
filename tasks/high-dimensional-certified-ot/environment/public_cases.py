@@ -18,7 +18,7 @@ HARNESS = "dot"
 MODEL = "undisclosed"
 MODE = "speedup"
 CASES = 8
-TIME_LIMIT_S = 60.0
+TIME_LIMIT_S = 120.0
 
 
 def weights(m, rng):

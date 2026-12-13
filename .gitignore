@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+build/
+dist/
+_site/
+_export/
+jobs/
+referee-verdict.json
+.DS_Store
+.pytest_cache/
+.ruff_cache/

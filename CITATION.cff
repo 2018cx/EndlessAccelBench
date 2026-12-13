@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+title: "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems"
+message: "If you use EndlessAccelBench, please cite this repository."
+type: software
+authors:
+  - name: "Halley-Lab and EndlessAccelBench Contributors"
+repository-code: "https://github.com/Halley-Lab/EndlessAccelBench"
+url: "https://halley-lab.github.io/EndlessAccelBench/"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-14"

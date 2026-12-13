@@ -1,0 +1,39 @@
+{
+  "decisions": [
+    {
+      "id": "decaying-causal-attention-v2",
+      "action": "accept",
+      "reviewer": "@jweihe",
+      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "date": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "near-coincident-sinkhorn-divergence-v2",
+      "action": "accept",
+      "reviewer": "@jweihe",
+      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "date": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "high-dimensional-certified-ot",
+      "action": "accept",
+      "reviewer": "@jweihe",
+      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "date": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "balanced-ot-marginal-response",
+      "action": "accept",
+      "reviewer": "@jweihe",
+      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "date": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "certified-asymmetric-uot",
+      "action": "accept",
+      "reviewer": "@jweihe",
+      "note": "Seed task migrated to Harbor format after passing TBS 5-Gate quality, security, and mathematical certificate audit.",
+      "date": "2026-12-14T00:00:00Z"
+    }
+  ]
+}

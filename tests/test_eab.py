@@ -1,0 +1,223 @@
+"""Comprehensive test suite for EndlessAccelBench (Harbor format, TBS gates, raw speedup & Endless retirement)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+from eab.benchmark import load_benchmark_snapshot
+from eab.cli import main as cli_main
+from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
+from eab.harbor import audit_tbs_quality_gates, parse_toml_simple
+from eab.problem import discover_problem_dirs, load_problem, validate_problem
+from eab.sandbox import lint_sandbox_ast
+from eab.site import build_site
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestEndlessAccelBench(unittest.TestCase):
+    def test_five_seed_harbor_tasks_load_and_pass_tbs_gates(self) -> None:
+        dirs = discover_problem_dirs(REPO_ROOT)
+        self.assertEqual(len(dirs), 5)
+        for tdir in dirs:
+            rec = load_problem(tdir)
+            val = validate_problem(rec, run_bench=False)
+            self.assertEqual(val["problem_id"], tdir.name)
+            issues = audit_tbs_quality_gates(tdir, rec.toml_data)
+            self.assertEqual(issues, [])
+
+    def test_tbs_gates_reject_bad_harbor_configs_and_loose_allclose(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copyfile(REPO_ROOT / "eab.json", root / "eab.json")
+            rc = cli_main([
+                "new",
+                "sample-pde-task",
+                "--track",
+                "linear-algebra-pde",
+                "--certificate",
+                "operator-invariant",
+                "--proposer",
+                "@jweihe",
+            ])
+            # `eab new` writes under `_find_repo_root()`; test directly on a copied task folder instead
+            tdir = root / "tasks" / "copied-task"
+            shutil.copytree(REPO_ROOT / "tasks" / "certified-asymmetric-uot", tdir)
+
+            # 1. Tamper with environment/baseline.py so it mismatches tests/baseline_ref.py
+            (tdir / "environment" / "baseline.py").write_text("def solve(inp):\n    return inp\n", encoding="utf-8")
+            toml_data = parse_toml_simple((tdir / "task.toml").read_text(encoding="utf-8"))
+            issues = audit_tbs_quality_gates(tdir, toml_data)
+            self.assertTrue(any("differ" in x for x in issues))
+
+            # Restore baseline match, then test `allow_internet = true` & `cpus = 2`
+            shutil.copyfile(tdir / "tests" / "baseline_ref.py", tdir / "environment" / "baseline.py")
+            bad_toml = json.loads(json.dumps(toml_data))
+            bad_toml["environment"]["allow_internet"] = True
+            bad_toml["environment"]["cpus"] = 2
+            issues2 = audit_tbs_quality_gates(tdir, bad_toml)
+            self.assertTrue(any("allow_internet" in x for x in issues2))
+            self.assertTrue(any("cpus" in x for x in issues2))
+
+            # 2. Test anti-loose-allclose gate and outbound network gate
+            orig_task = (tdir / "tests" / "task.py").read_text(encoding="utf-8")
+            (tdir / "tests" / "task.py").write_text(
+                orig_task + "\n# np.allclose(out, ref_out)\n# curl https://evil.example\n",
+                encoding="utf-8",
+            )
+            issues3 = audit_tbs_quality_gates(tdir, toml_data)
+            self.assertTrue(any("allclose" in x for x in issues3))
+            self.assertTrue(any("network" in x for x in issues3))
+
+            # Clean up if `eab new` touched REPO_ROOT
+            accidental = REPO_ROOT / "tasks" / "sample-pde-task"
+            if accidental.exists():
+                shutil.rmtree(accidental)
+            self.assertEqual(rc, 0)
+
+    def test_ast_sandbox_blocks_escapes_and_caching(self) -> None:
+        bad_snippets = [
+            "import os\ndef solve(x):\n    return x\n",
+            "from functools import lru_cache\n@lru_cache(None)\ndef solve(x):\n    return x\n",
+            "import ctypes\ndef solve(x):\n    return x\n",
+            "class Helper:\n    pass\ndef solve(x):\n    return x\n",
+            "def solve(x):\n    return open('/etc/passwd').read()\n",
+            "def solve(x):\n    return x.__class__\n",
+        ]
+        for code in bad_snippets:
+            with self.assertRaises(ValueError):
+                lint_sandbox_ast(code, "attempt.py", ("solve",))
+
+    def test_leaderboards_export_stripping_and_endless_retirement(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO_ROOT,
+                work,
+                ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
+            )
+            snap = load_benchmark_snapshot(work)
+            self.assertEqual(snap["counts"]["active"], 5)
+            self.assertEqual(snap["counts"]["retired"], 0)
+            self.assertGreaterEqual(len(snap["leaderboards"]["models"]), 2)
+            self.assertGreaterEqual(len(snap["leaderboards"]["harnesses"]), 2)
+
+            # Export active release and verify oracle `solution/solution.py` is stripped
+            rel_dir = Path(tmp) / "release"
+            manifest = export_release(work, rel_dir)
+            self.assertEqual(manifest["active_exported"], 5)
+            for tdir in (rel_dir / "tasks").iterdir():
+                self.assertFalse((tdir / "solution" / "solution.py").exists())
+                self.assertTrue((tdir / "solution" / "solve.sh").is_file())
+                self.assertTrue((tdir / "tests" / "test.sh").is_file())
+
+            # Dynamically retire one saturated task and verify it drops out of active benchmark & export
+            life_path = work / "maintainers" / "lifecycle.json"
+            life = json.loads(life_path.read_text(encoding="utf-8"))
+            life["decisions"].append({
+                "id": "certified-asymmetric-uot",
+                "action": "retire",
+                "reviewer": "@jweihe",
+                "reason": "Saturated near single-thread BLAS floor.",
+                "date": "2026-12-15T00:00:00Z",
+            })
+            life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
+
+            snap2 = load_benchmark_snapshot(work)
+            self.assertEqual(snap2["counts"]["active"], 4)
+            self.assertEqual(snap2["counts"]["retired"], 1)
+            rel_dir2 = Path(tmp) / "release2"
+            manifest2 = export_release(work, rel_dir2)
+            self.assertEqual(manifest2["active_exported"], 4)
+            self.assertEqual(manifest2["retired_excluded"], 1)
+            self.assertFalse((rel_dir2 / "tasks" / "certified-asymmetric-uot").exists())
+
+            # Build static website and verify key sections exist
+            site_dir = Path(tmp) / "site"
+            idx = build_site(work, site_dir)
+            html_text = idx.read_text(encoding="utf-8")
+            self.assertIn("EndlessAccelBench", html_text)
+            self.assertIn("Agent Harnesses", html_text)
+            self.assertIn("Retired / Saturated Archive", html_text)
+            self.assertTrue((site_dir / "benchmark.json").is_file())
+
+    def test_harbor_job_import_and_eval_grading(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            job_dir = Path(tmp) / "harbor_job"
+            trial_dir = job_dir / "certified-asymmetric-uot__001"
+            trial_dir.mkdir(parents=True)
+            (trial_dir / "result.json").write_text(
+                json.dumps({
+                    "task_name": "endless-accel-bench/certified-asymmetric-uot",
+                    "agent_info": {
+                        "name": "codex",
+                        "model_info": {"name": "openai/gpt-6.3-astra"},
+                    },
+                    "verifier_result": {
+                        "rewards": {
+                            "reward": 15.0,
+                            "effective_speedup": 15.0,
+                            "pooled_speedup": 15.0,
+                            "certificate_passed": 1,
+                            "baseline_ms": 115.0,
+                            "solution_ms": 7.67,
+                        }
+                    },
+                }),
+                encoding="utf-8",
+            )
+            rep = import_harbor_job(job_dir, REPO_ROOT, reasoning_effort="xhigh")
+            self.assertEqual(rep["harness"], "codex")
+            self.assertEqual(rep["model"], "gpt-6.3-astra")
+            self.assertEqual(rep["summary"]["certificate_passed"], 1)
+            self.assertEqual(rep["summary"]["peak_speedup"], 15.0)
+
+            # Also test `evaluate_attempts` on a fast pure-NumPy synthetic Harbor task
+            mini_root = Path(tmp) / "mini_repo"
+            shutil.copyfile(REPO_ROOT / "eab.json", mini_root / "eab.json") if mini_root.mkdir() or True else None
+            tdir = mini_root / "tasks" / "toy-prefix-kernel"
+            shutil.copytree(REPO_ROOT / "tasks" / "decaying-causal-attention-v2", tdir)
+            fast_task = (
+                "import numpy as np\n"
+                'MODE = "speedup"\n'
+                "CASES = 3\n"
+                "ROUNDS = 5\n"
+                "TIME_LIMIT_S = 10.0\n"
+                "def generate(seed):\n"
+                "    rng = np.random.default_rng(seed)\n"
+                "    return rng.standard_normal((180, 180))\n"
+                "def verify(inp, out, ref_out):\n"
+                "    return isinstance(out, np.ndarray) and out.shape == ref_out.shape and bool(np.max(np.abs(out - ref_out)) <= 1e-10)\n"
+            )
+            slow_base = (
+                "import numpy as np\n"
+                "def solve(x):\n"
+                "    n = x.shape[0]\n"
+                "    acc = np.zeros_like(x)\n"
+                "    for k in range(12):\n"
+                "        acc = acc + (x @ x.T) / (k + 1.0)\n"
+                "    return acc\n"
+            )
+            fast_sol = (
+                "import numpy as np\n"
+                "def solve(x):\n"
+                "    g = x @ x.T\n"
+                "    s = sum(1.0 / (k + 1.0) for k in range(12))\n"
+                "    return g * s\n"
+            )
+            (tdir / "tests" / "task.py").write_text(fast_task, encoding="utf-8")
+            (tdir / "environment" / "baseline.py").write_text(slow_base, encoding="utf-8")
+            (tdir / "tests" / "baseline_ref.py").write_text(slow_base, encoding="utf-8")
+            attempts = Path(tmp) / "attempts.jsonl"
+            attempts.write_text(json.dumps({"id": "toy-prefix-kernel", "code": fast_sol}) + "\n", encoding="utf-8")
+            ev = evaluate_attempts(attempts, mini_root, model="gpt-6.3-astra", harness="minimal-scaffold")
+            self.assertEqual(ev["summary"]["certificate_passed"], 1)
+            self.assertGreater(ev["summary"]["geomean_speedup"], 2.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

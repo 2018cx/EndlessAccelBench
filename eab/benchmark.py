@@ -1,0 +1,534 @@
+"""Benchmark snapshot builder and Model / Harness / Pair / Contributor leaderboards.
+
+Scoring philosophy:
+- No abstract `log2` doublings: every problem reports raw single-thread CPU speedup `S` (e.g. `18.36x`, `52.51x`)
+  over the proposer's clean `1.00x` `baseline.py`, verified by a mathematical certificate.
+- For each active problem `p`, `best_known_speedup` (`S*_p`) is the fastest verified speedup achieved across all
+  recorded `solution.py` submissions and saved standardized evaluation sweeps (`evaluations/*.json`).
+- Models and Agent Harnesses are ranked on separate leaderboards by how closely they approach the best-known limit
+  across the active benchmark (`mean_limit_proximity_pct` = mean of `100 * min(1.0, S / S*_p)` over active tasks,
+  plus `geomean_speedup` in raw `x`, `peak_speedup` in `x`, and `limits_held`).
+- Endless rotation: once an active problem becomes saturated (approaching physical/BLAS floor across frontier agents),
+  maintainers retire it (`eab retire <id>`) so it drops out of the active benchmark and `eab export`.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import math
+from pathlib import Path
+import subprocess
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from eab import CANARY, PROJECT_NAME, PROJECT_SUBTITLE, PROJECT_TITLE, __version__
+from eab.config import CERTIFICATE_TYPES, lifecycle_by_problem, load_config, load_recorded_speedups
+from eab.problem import (
+    ORACLE_SOLUTION_REL,
+    TASK_TOML_FILE,
+    discover_problem_dirs,
+    load_problem,
+    parse_solution_meta,
+)
+from eab.registry import ATTRIBUTION_SCHEMA, canonical, harness_label, is_scored_model
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _git_head(repo_root: Path) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        return proc.stdout.strip() if proc.returncode == 0 else "working-tree"
+    except Exception:  # noqa: BLE001
+        return "working-tree"
+
+
+def _git_added_dates(repo_root: Path) -> Dict[str, str]:
+    """First-commit ISO date for tracked `tasks/<id>/task.toml` files."""
+    out: Dict[str, str] = {}
+    try:
+        proc = subprocess.run(
+            ["git", "log", "--diff-filter=A", "--follow", "--format=%cI", "--name-only", "--", "tasks"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return out
+        cur_date = ""
+        for raw in proc.stdout.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if "T" in line and (line.endswith("Z") or "+" in line or "-" in line[10:]):
+                try:
+                    dt = datetime.fromisoformat(line.replace("Z", "+00:00")).astimezone(timezone.utc)
+                    cur_date = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+                    continue
+                except ValueError:
+                    pass
+            if cur_date and line.startswith("tasks/"):
+                out[line] = cur_date
+    except Exception:  # noqa: BLE001
+        return out
+    return out
+
+
+def _geomean(values: Iterable[float]) -> float:
+    vals = [max(1e-6, float(v)) for v in values]
+    if not vals:
+        return 1.0
+    return math.exp(sum(math.log(v) for v in vals) / len(vals))
+
+
+def load_saved_evaluations(repo_root: Path) -> List[Dict[str, Any]]:
+    """Load standardized `Model x Harness` evaluation reports stored in `evaluations/*.json`."""
+    ev_dir = repo_root / "evaluations"
+    if not ev_dir.is_dir():
+        return []
+    runs: List[Dict[str, Any]] = []
+    for path in sorted(ev_dir.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        if isinstance(data, dict) and isinstance(data.get("results"), list):
+            runs.append(data)
+    return runs
+
+
+def _build_entity_boards(
+    active_problems: List[Dict[str, Any]],
+    eval_runs: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Build separate Models, Harnesses, Model×Harness Pairs, and Solvers leaderboards over active problems."""
+    active_ids = [p["id"] for p in active_problems]
+    best_by_pid: Dict[str, float] = {p["id"]: max(1.0, float(p.get("best_known_speedup") or 1.0)) for p in active_problems}
+    n_active = len(active_ids)
+
+    model_best: Dict[str, Dict[str, float]] = {}
+    harness_best: Dict[str, Dict[str, float]] = {}
+    pair_best: Dict[Tuple[str, str], Dict[str, float]] = {}
+    solver_best: Dict[str, Dict[str, Any]] = {}
+
+    def _record_attempt(
+        pid: str,
+        speedup: float,
+        harnesses: Iterable[str],
+        models: Iterable[str],
+        pairs: Iterable[Tuple[str, str]],
+        solver: str = "",
+        agent_badge: str = "",
+    ) -> None:
+        if pid not in best_by_pid or speedup <= 0.0:
+            return
+        for m in models:
+            if is_scored_model(m):
+                cur = model_best.setdefault(m, {})
+                if speedup > cur.get(pid, 0.0):
+                    cur[pid] = speedup
+        for h in harnesses:
+            if h:
+                cur = harness_best.setdefault(h, {})
+                if speedup > cur.get(pid, 0.0):
+                    cur[pid] = speedup
+        for h, m in pairs:
+            if h and is_scored_model(m):
+                cur = pair_best.setdefault((h, m), {})
+                if speedup > cur.get(pid, 0.0):
+                    cur[pid] = speedup
+        if solver:
+            s_entry = solver_best.setdefault(solver, {"scores": {}, "agents": set()})
+            if speedup > s_entry["scores"].get(pid, 0.0):
+                s_entry["scores"][pid] = speedup
+            if agent_badge:
+                s_entry["agents"].add(agent_badge)
+
+    # 1. Verified arena records (`solution.py` + `maintainers/records.json`)
+    for p in active_problems:
+        for rec in p.get("records", ()):
+            sp = float(rec.get("effective_speedup") or 0.0)
+            _record_attempt(
+                p["id"],
+                sp,
+                rec.get("harnesses", ()),
+                rec.get("models", ()),
+                [tuple(pair) for pair in rec.get("pairs", ()) if len(pair) == 2],
+                solver=str(rec.get("solver") or ""),
+                agent_badge=str(rec.get("badge") or ""),
+            )
+
+    # 2. Standardized evaluation runs (`evaluations/*.json`)
+    for run in eval_runs:
+        raw_h = str(run.get("harness") or "").strip()
+        raw_m = str(run.get("model") or "").strip()
+        h_slug, _ = canonical("harness", raw_h) if raw_h else ("", False)
+        m_slug, _ = canonical("model", raw_m) if raw_m else ("", False)
+        for row in run.get("results", ()):
+            if not row.get("certificate_passed"):
+                continue
+            pid = str(row.get("id") or "")
+            sp = float(row.get("effective_speedup") or 0.0)
+            if pid in best_by_pid and sp > best_by_pid[pid]:
+                best_by_pid[pid] = round(sp, 3)
+            _record_attempt(
+                pid,
+                sp,
+                [h_slug] if h_slug else (),
+                [m_slug] if is_scored_model(m_slug) else (),
+                [(h_slug, m_slug)] if (h_slug and is_scored_model(m_slug)) else (),
+            )
+
+    def _summarize_board(
+        key_map: Dict[Any, Dict[str, float]],
+        kind: str,
+    ) -> List[Dict[str, Any]]:
+        rows: List[Dict[str, Any]] = []
+        for key, pmap in key_map.items():
+            if not pmap:
+                continue
+            attempted_vals = [pmap[pid] for pid in active_ids if pid in pmap and pmap[pid] > 0]
+            if not attempted_vals:
+                continue
+            # Unattempted tasks default to `1.0x` (the proposer's baseline) for overall benchmark geomean,
+            # and `0%` toward best-known limit proximity so full coverage is rewarded fairly.
+            full_speedups = [max(1.0, pmap.get(pid, 1.0)) for pid in active_ids]
+            proximities = [
+                min(100.0, 100.0 * pmap[pid] / best_by_pid[pid]) if pid in pmap and best_by_pid[pid] > 0 else 0.0
+                for pid in active_ids
+            ]
+            attempted_proximities = [
+                min(100.0, 100.0 * pmap[pid] / best_by_pid[pid])
+                for pid in active_ids
+                if pid in pmap and best_by_pid[pid] > 0
+            ]
+            limits_held = sum(
+                1 for pid in active_ids
+                if pid in pmap and best_by_pid[pid] > 1.0 and pmap[pid] >= best_by_pid[pid] - 1e-6
+            )
+            entry: Dict[str, Any] = {
+                "tasks_accelerated": sum(1 for v in pmap.values() if v > 1.0),
+                "tasks_total": n_active,
+                "geomean_speedup": round(_geomean(full_speedups), 3),
+                "attempted_geomean_speedup": round(_geomean(attempted_vals), 3),
+                "peak_speedup": round(max(attempted_vals), 3),
+                "limit_proximity_pct": round(sum(proximities) / max(1, n_active), 1),
+                "attempted_proximity_pct": round(sum(attempted_proximities) / max(1, len(attempted_proximities)), 1),
+                "limits_held": limits_held,
+                "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
+            }
+            if kind == "model":
+                entry["model"] = key
+            elif kind == "harness":
+                entry["harness"] = key
+                entry["label"] = harness_label(key)
+            elif kind == "pair":
+                h, m = key
+                entry["harness"] = h
+                entry["harness_label"] = harness_label(h)
+                entry["model"] = m
+                entry["pair"] = f"{h} + {m}"
+            rows.append(entry)
+
+        rows.sort(
+            key=lambda r: (
+                -r["limit_proximity_pct"],
+                -r["geomean_speedup"],
+                -r["limits_held"],
+                -r["peak_speedup"],
+            )
+        )
+        return rows
+
+    models_board = _summarize_board(model_best, "model")
+    harnesses_board = _summarize_board(harness_best, "harness")
+    pairs_board = _summarize_board(pair_best, "pair")
+
+    solvers_board: List[Dict[str, Any]] = []
+    for handle, info in solver_best.items():
+        pmap = info["scores"]
+        vals = [v for v in pmap.values() if v > 0]
+        if not vals:
+            continue
+        full_speedups = [max(1.0, pmap.get(pid, 1.0)) for pid in active_ids]
+        proximities = [
+            min(100.0, 100.0 * pmap[pid] / best_by_pid[pid]) if pid in pmap else 0.0
+            for pid in active_ids
+        ]
+        limits_held = sum(
+            1 for pid in active_ids
+            if pid in pmap and best_by_pid[pid] > 1.0 and pmap[pid] >= best_by_pid[pid] - 1e-6
+        )
+        solvers_board.append({
+            "solver": handle,
+            "tasks_accelerated": sum(1 for v in vals if v > 1.0),
+            "tasks_total": n_active,
+            "geomean_speedup": round(_geomean(full_speedups), 3),
+            "attempted_geomean_speedup": round(_geomean(vals), 3),
+            "peak_speedup": round(max(vals), 3),
+            "limit_proximity_pct": round(sum(proximities) / max(1, n_active), 1),
+            "limits_held": limits_held,
+            "agents": sorted(info["agents"]),
+            "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
+        })
+    solvers_board.sort(
+        key=lambda r: (-r["limits_held"], -r["limit_proximity_pct"], -r["geomean_speedup"], r["solver"].lower())
+    )
+    return models_board, harnesses_board, pairs_board, solvers_board
+
+
+def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
+    cfg = load_config(repo_root)
+    tracks = cfg["tracks"]
+    lifecycle = lifecycle_by_problem(repo_root)
+    recorded_map = load_recorded_speedups(repo_root)
+    added_dates = _git_added_dates(repo_root)
+    eval_runs = load_saved_evaluations(repo_root)
+    as_of = now_iso()
+
+    problems: List[Dict[str, Any]] = []
+    proposer_stats: Dict[str, Dict[str, Any]] = {}
+
+    for pdir in discover_problem_dirs(repo_root):
+        rec = load_problem(pdir, allowed_tracks=tracks)
+        life = lifecycle.get(rec.id, {})
+        status = life.get("status", "active")
+        if status == "void":
+            continue
+
+        rel_toml = f"tasks/{rec.id}/{TASK_TOML_FILE}"
+        opened_at = added_dates.get(rel_toml, as_of)
+
+        records_out: List[Dict[str, Any]] = []
+        best_speedup = 1.0
+        best_pooled = 1.0
+        baseline_ms: Optional[float] = None
+        best_solution_ms: Optional[float] = None
+
+        saved_recs = recorded_map.get(rec.id, [])
+        sol_meta: Optional[Dict[str, Any]] = None
+        if rec.has_solution:
+            sol_meta = parse_solution_meta(
+                rec.solution_path.read_text(encoding="utf-8"),
+                f"{rec.id}/{ORACLE_SOLUTION_REL}",
+            )
+
+        for r in saved_recs:
+            eff = round(float(r.get("effective_speedup") or 1.0), 3)
+            pooled = round(float(r.get("pooled_speedup") or eff), 3)
+            if r.get("baseline_ms") is not None:
+                baseline_ms = round(float(r["baseline_ms"]), 2)
+            if r.get("solution_ms") is not None and eff >= best_speedup:
+                best_solution_ms = round(float(r["solution_ms"]), 2)
+            best_speedup = max(best_speedup, eff)
+            best_pooled = max(best_pooled, pooled)
+
+            if r.get("solver") and (r.get("harness") or r.get("agent")):
+                from eab.registry import check_attribution as _chk
+                r_attr, _ = _chk(
+                    {
+                        k: r[k]
+                        for k in ("harness", "model", "agent", "reasoning_effort")
+                        if r.get(k)
+                    },
+                    f"records.json:{rec.id}",
+                )
+                r_solver = str(r["solver"])
+                r_method = str(r.get("method") or "")
+                r_aff = str(r.get("affiliation") or "")
+            elif sol_meta is not None:
+                r_attr = sol_meta["attribution"]
+                r_solver = sol_meta["solver"]
+                r_method = str(r.get("method") or sol_meta["method"])
+                r_aff = sol_meta["affiliation"]
+            else:
+                continue
+
+            rec_entry: Dict[str, Any] = {
+                "solver": r_solver,
+                "affiliation": r_aff,
+                "badge": " + ".join(r_attr.badges()),
+                "models": r_attr.scored_models,
+                "harnesses": r_attr.scored_harnesses,
+                "pairs": [[h, m] for h, m in r_attr.scored_pairs],
+                "effective_speedup": eff,
+                "pooled_speedup": pooled,
+                "date": r.get("date", opened_at),
+                "method": r_method,
+                "note": r.get("note", ""),
+            }
+            if r.get("group_speedups"):
+                rec_entry["group_speedups"] = r["group_speedups"]
+            if r.get("baseline_ms") is not None:
+                rec_entry["baseline_ms"] = round(float(r["baseline_ms"]), 2)
+            if r.get("solution_ms") is not None:
+                rec_entry["solution_ms"] = round(float(r["solution_ms"]), 2)
+            records_out.append(rec_entry)
+
+        # If `solution.py` exists without an entry in `maintainers/records.json`, still surface its metadata
+        if sol_meta is not None and not records_out:
+            s_attr = sol_meta["attribution"]
+            records_out.append({
+                "solver": sol_meta["solver"],
+                "affiliation": sol_meta["affiliation"],
+                "badge": " + ".join(s_attr.badges()),
+                "models": s_attr.scored_models,
+                "harnesses": s_attr.scored_harnesses,
+                "pairs": [[h, m] for h, m in s_attr.scored_pairs],
+                "effective_speedup": 1.0,
+                "pooled_speedup": 1.0,
+                "date": opened_at,
+                "method": sol_meta["method"],
+                "note": "Pending canonical Ubuntu CI timing record.",
+            })
+
+        records_out.sort(key=lambda x: (x["effective_speedup"], x.get("date", "")))
+        leader = records_out[-1] if records_out else None
+
+        item: Dict[str, Any] = {
+            "id": rec.id,
+            "dir": f"tasks/{rec.id}",
+            "harbor_format": True,
+            "title": rec.title,
+            "description": rec.description,
+            "statement": rec.readme_body,
+            "instruction": rec.instruction,
+            "status": status,  # "active" | "retired"
+            "opened_at": opened_at,
+            "track": rec.track,
+            "track_label": tracks.get(rec.track, rec.track),
+            "certificate": rec.certificate,
+            "certificate_label": CERTIFICATE_TYPES.get(rec.certificate, rec.certificate),
+            "field": rec.field,
+            "proposer": rec.proposer,
+            "affiliation": rec.affiliation,
+            "proposer_badge": " + ".join(rec.proposer_attr.badges()),
+            "proposer_models": rec.proposer_attr.scored_models,
+            "proposer_harnesses": rec.proposer_attr.scored_harnesses,
+            "formalizer": rec.formalizer,
+            "cases": rec.cases,
+            "rounds": rec.rounds,
+            "time_limit_s": rec.time_limit_s,
+            "timing_groups": list(rec.timing_groups),
+            "supersedes": rec.supersedes,
+            "baseline_ms": baseline_ms,
+            "best_solution_ms": best_solution_ms,
+            "best_known_speedup": round(best_speedup, 3),
+            "best_pooled_speedup": round(best_pooled, 3),
+            "has_solution": rec.has_solution,
+            "records": records_out,
+            "leader": leader,
+            "task_code": rec.task_text,
+            "baseline_code": rec.baseline_text,
+            "attribution": {
+                "proposer": rec.proposer_attr.run_disclosure(),
+                "formalizer": rec.formalizer_attr.run_disclosure(),
+            },
+        }
+        if status == "retired":
+            item["retired_reason"] = life.get("reason", "Saturated / retired from active benchmark.")
+            item["retired_at"] = life.get("date", as_of)
+            if life.get("superseded_by"):
+                item["superseded_by"] = life["superseded_by"]
+        problems.append(item)
+
+        p_stat = proposer_stats.setdefault(
+            rec.proposer,
+            {
+                "proposer": rec.proposer,
+                "affiliation": rec.affiliation,
+                "active_problems": 0,
+                "retired_problems": 0,
+                "total_problems": 0,
+                "tracks": set(),
+                "max_unlocked_speedup": 1.0,
+                "badges": set(),
+            },
+        )
+        p_stat["total_problems"] += 1
+        if status == "active":
+            p_stat["active_problems"] += 1
+        else:
+            p_stat["retired_problems"] += 1
+        p_stat["tracks"].add(rec.track)
+        p_stat["max_unlocked_speedup"] = max(p_stat["max_unlocked_speedup"], round(best_speedup, 3))
+        if item["proposer_badge"]:
+            p_stat["badges"].add(item["proposer_badge"])
+
+    active_problems = [p for p in problems if p["status"] == "active"]
+    retired_problems = [p for p in problems if p["status"] == "retired"]
+
+    models_board, harnesses_board, pairs_board, solvers_board = _build_entity_boards(active_problems, eval_runs)
+
+    proposers_board = [
+        {
+            "proposer": v["proposer"],
+            "affiliation": v["affiliation"],
+            "active_problems": v["active_problems"],
+            "retired_problems": v["retired_problems"],
+            "total_problems": v["total_problems"],
+            "tracks": sorted(v["tracks"]),
+            "max_unlocked_speedup": v["max_unlocked_speedup"],
+            "badges": sorted(v["badges"]),
+        }
+        for v in proposer_stats.values()
+    ]
+    proposers_board.sort(
+        key=lambda r: (-r["active_problems"], -r["total_problems"], -r["max_unlocked_speedup"], r["proposer"].lower())
+    )
+
+    track_summary = []
+    for slug, label in tracks.items():
+        t_active = [p for p in active_problems if p["track"] == slug]
+        t_retired = [p for p in retired_problems if p["track"] == slug]
+        track_summary.append({
+            "slug": slug,
+            "label": label,
+            "active_count": len(t_active),
+            "retired_count": len(t_retired),
+            "best_speedup": round(max((p["best_known_speedup"] for p in t_active), default=1.0), 3),
+        })
+
+    return {
+        "attribution_schema": ATTRIBUTION_SCHEMA,
+        "benchmark": PROJECT_NAME,
+        "subtitle": PROJECT_SUBTITLE,
+        "title": PROJECT_TITLE,
+        "version": __version__,
+        "revision": _git_head(repo_root),
+        "as_of": as_of,
+        "canary": CANARY,
+        "counts": {
+            "active": len(active_problems),
+            "retired": len(retired_problems),
+            "total": len(problems),
+            "tracks_covered": sum(1 for t in track_summary if t["active_count"] > 0),
+            "tracks_total": len(track_summary),
+            "models_ranked": len(models_board),
+            "harnesses_ranked": len(harnesses_board),
+            "evaluation_runs": len(eval_runs),
+        },
+        "tracks": track_summary,
+        "problems": problems,
+        "active_problems": active_problems,
+        "retired_problems": retired_problems,
+        "leaderboards": {
+            "models": models_board,
+            "harnesses": harnesses_board,
+            "pairs": pairs_board,
+            "solvers": solvers_board,
+            "proposers": proposers_board,
+        },
+        "evaluations": eval_runs,
+    }

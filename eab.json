@@ -1,0 +1,21 @@
+{
+  "maintainers": ["@jweihe", "@Cbphcr", "@Estrellajer"],
+  "admission": {
+    "min_baseline_batch_ms": 25.0,
+    "max_baseline_batch_ms": 10000.0,
+    "min_first_record_speedup": 1.2,
+    "min_incumbent_gain": 1.1
+  },
+  "tracks": {
+    "sequence-matrix-kernels": "Sequence & Structured Matrix Kernels",
+    "convex-optimal-transport": "Convex Optimization & Optimal Transport",
+    "graph-combinatorial": "Graph & Combinatorial Optimization",
+    "linear-algebra-pde": "Numerical Linear Algebra & PDE Simulation",
+    "signal-statistics": "Signal Recovery & Statistical Inference",
+    "algebra-geometry-coding": "Exact Algebra, Computational Geometry & Coding"
+  },
+  "llm_review": {
+    "model": "gpt-6.3-astra",
+    "max_per_pr": 3
+  }
+}

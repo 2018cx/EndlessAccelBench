@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "harnesses": {
+    "minimal-scaffold": {
+      "label": "Minimal Scaffold (Model Track)",
+      "aliases": ["minimal scaffold", "direct-loop", "standard-scaffold"]
+    },
+    "codex": {
+      "label": "OpenAI Codex",
+      "aliases": ["openai codex", "openai-codex", "codex-cli"]
+    },
+    "claude-code": {
+      "label": "Claude Code",
+      "aliases": ["claude code", "claudecode"]
+    },
+    "antigravity": {
+      "label": "Antigravity",
+      "aliases": ["agy"]
+    },
+    "cursor": {
+      "label": "Cursor",
+      "aliases": []
+    },
+    "devin": {
+      "label": "Devin",
+      "aliases": []
+    },
+    "openhands": {
+      "label": "OpenHands",
+      "aliases": ["open-hands", "opendevin"]
+    },
+    "aider": {
+      "label": "Aider",
+      "aliases": []
+    },
+    "windsurf": {
+      "label": "Windsurf",
+      "aliases": []
+    },
+    "algotuner": {
+      "label": "AlgoTuner",
+      "aliases": ["algo-tuner"]
+    },
+    "gemini-cli": {
+      "label": "Gemini CLI",
+      "aliases": ["gemini cli"]
+    },
+    "deepseek-harness": {
+      "label": "DeepSeek Harness",
+      "aliases": ["deepseek harness"]
+    },
+    "chatgpt": {
+      "label": "ChatGPT",
+      "aliases": []
+    },
+    "dot": {
+      "label": "OpenAI Dot",
+      "model_opaque": true,
+      "documented_model": "gpt-6-astra",
+      "aliases": ["openai dot", "openai-dot", "chatgpt-dot", "dots"]
+    }
+  },
+  "models": {
+    "gpt-6.3-astra": {
+      "aliases": ["gpt 6.3 astra"]
+    },
+    "gpt-6.2-astra": {
+      "aliases": []
+    },
+    "gpt-6.2-sol": {
+      "aliases": []
+    },
+    "gpt-6-astra": {
+      "aliases": []
+    },
+    "gemini-4-carbon": {
+      "aliases": ["gemini 4 carbon", "carbon"]
+    },
+    "gemini-4-neon": {
+      "aliases": ["gemini 4 neon"]
+    },
+    "gemini-3.1-pro": {
+      "aliases": ["gemini 3.1 pro"]
+    },
+    "claude-opus-5-5": {
+      "aliases": ["opus 5.5", "claude opus 5.5"]
+    },
+    "claude-sonnet-5": {
+      "aliases": ["sonnet 5", "claude sonnet 5"]
+    },
+    "claude-opus-4-6": {
+      "aliases": ["opus 4.6", "claude opus 4.6"]
+    },
+    "swe-2.1-max": {
+      "aliases": ["swe 2.1 max"]
+    },
+    "deepseek-r1": {
+      "aliases": ["deepseek r1"]
+    },
+    "deepseek-v3.2": {
+      "aliases": ["deepseek v3.2"]
+    },
+    "deepseek-flash": {
+      "aliases": ["deepseek flash"]
+    },
+    "qwen3-max": {
+      "aliases": ["qwen 3 max"]
+    },
+    "qwen3-coder": {
+      "aliases": ["qwen 3 coder"]
+    }
+  },
+  "families": [
+    "ai", "llm", "model", "agent", "bot", "assistant", "chat", "test",
+    "gpt", "chatgpt", "openai", "codex", "openaicodex",
+    "claude", "claudecode", "anthropic",
+    "gemini", "geminicli", "google", "antigravity",
+    "cursor", "windsurf", "copilot", "githubcopilot", "devin",
+    "openhands", "aider", "cline", "roo",
+    "qwen", "deepseek", "llama", "mistral", "grok",
+    "dot", "openaidot", "chatgptdot"
+  ]
+}

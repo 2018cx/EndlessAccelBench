@@ -1,0 +1,354 @@
+"""Harbor-compatible dataset export (`eab export`), Harbor trial importer (`eab import-harbor`), and direct JSONL evaluation (`eab eval`)."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+import shutil
+from typing import Any, Dict, Iterable, List, Optional
+
+from eab import CANARY, PROJECT_TITLE, __version__
+from eab.benchmark import load_benchmark_snapshot, now_iso
+from eab.config import CERTIFICATE_TYPES, load_config
+from eab.harbor import render_solve_sh
+from eab.problem import ProblemRecord, evaluate_solution, load_problem
+from eab.registry import canonical
+
+
+def task_prompt(rec: ProblemRecord) -> str:
+    """Standard single-problem evaluation prompt for direct Model Track (Minimal Scaffold) API runs."""
+    cert_label = CERTIFICATE_TYPES.get(rec.certificate, rec.certificate)
+    groups_note = (
+        f"Timing groups (`TIMING_GROUPS`, effective speedup is the minimum across pooled and per-group medians): "
+        f"`{list(rec.timing_groups)}`.\n"
+        if rec.timing_groups
+        else ""
+    )
+    parts = [
+        "You are evaluated on EndlessAccelBench (Harbor format), an open-ended benchmark for certified algorithmic "
+        "acceleration. Accelerate the proposer's initial single-thread CPU `baseline.py` (`1.00x`) as far as possible "
+        "while strictly passing the mathematical certificate `verify(inp, out, ref_out)` on every test instance.",
+        f"Task `{rec.id}` (Track: `{rec.track}` | Certificate: `{cert_label}`).\n\n{rec.instruction.strip()}",
+        f"{groups_note}Proposer's initial baseline (`baseline.py`, `1.00x` reference):\n\n```python\n{rec.baseline_text.strip()}\n```",
+        "Sandbox constraints:\n"
+        "- Write a self-contained Python module defining `def solve(inp): ...`.\n"
+        "- Allowed imports: Python math/collections stdlib (`math`, `cmath`, `random`, `fractions`, `decimal`, "
+        "`itertools`, `functools`, `collections`, `heapq`, `bisect`, `array`, `statistics`), `numpy`, `scipy`, `torch`.\n"
+        "- Disallowed: `class` definitions, decorators (`@lru_cache`, `@njit`), Cython/Numba/ctypes/JIT/C extensions, "
+        "file or OS I/O, threads/multiprocessing, string `.format()`, private (`_attr`) attribute access, or mutating "
+        "object attributes. Execution runs single-threaded (`OMP/MKL/OPENBLAS_NUM_THREADS=1`) in a fresh module "
+        "namespace per timing round.\n"
+        'Reply with one JSON object: `{"id": "' + rec.id + '", "code": "<full python module source>"}`.',
+    ]
+    return "\n\n".join(parts) + "\n"
+
+
+def _write_jsonl(path: Path, rows: Iterable[Dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+
+
+def export_release(
+    repo_root: Path,
+    out_dir: Path,
+    *,
+    after_iso: Optional[str] = None,
+    include_retired: bool = False,
+) -> Dict[str, Any]:
+    """Export an active-only Harbor task directory (`<out_dir>/tasks/<id>/`) + Model-Track `prompts.jsonl`.
+
+    Crucially:
+    - Retired (saturated) and voided tasks are excluded by default.
+    - Any fast oracle `solution/solution.py` is stripped from the exported Harbor directory (with `solution/solve.sh`
+      reset to baseline smoke-copy) so exported benchmark packages contain zero reference answer leakage.
+    """
+    snap = load_benchmark_snapshot(repo_root)
+    cfg = load_config(repo_root)
+    if (out_dir / "tasks").is_dir():
+        shutil.rmtree(out_dir / "tasks")
+
+    problems_rows: List[Dict[str, Any]] = []
+    prompts_rows: List[Dict[str, Any]] = []
+    for item in snap["problems"]:
+        if item["status"] != "active" and not include_retired:
+            continue
+        if after_iso and item["opened_at"] < after_iso:
+            continue
+        rec = load_problem(repo_root / item["dir"], allowed_tracks=cfg["tracks"])
+        dest = out_dir / "tasks" / rec.id
+        shutil.copytree(rec.dir, dest)
+        # Strip any fast oracle `solution/solution.py` from blind release exports
+        exported_sol = dest / "solution" / "solution.py"
+        if exported_sol.is_file():
+            exported_sol.unlink()
+        (dest / "solution" / "solve.sh").write_text(render_solve_sh(has_oracle_solution=False), encoding="utf-8")
+        (dest / "solution" / "solve.sh").chmod(0o755)
+
+        problems_rows.append({
+            "id": item["id"],
+            "status": item["status"],
+            "opened_at": item["opened_at"],
+            "track": item["track"],
+            "certificate": item["certificate"],
+            "title": item["title"],
+            "description": item["description"],
+            "timing_groups": item["timing_groups"],
+            "best_known_speedup": item["best_known_speedup"],
+            "harbor_task_dir": f"tasks/{rec.id}",
+            "baseline_code": rec.baseline_text,
+        })
+        prompts_rows.append({
+            "id": rec.id,
+            "track": rec.track,
+            "certificate": rec.certificate,
+            "prompt": task_prompt(rec),
+        })
+
+    _write_jsonl(out_dir / "benchmark" / "problems.jsonl", problems_rows)
+    _write_jsonl(out_dir / "prompts.jsonl", prompts_rows)
+    manifest = {
+        "benchmark": PROJECT_TITLE,
+        "format": "harbor-1.0",
+        "eab_version": __version__,
+        "revision": snap["revision"],
+        "as_of": snap["as_of"],
+        "after": after_iso,
+        "active_exported": sum(1 for r in problems_rows if r["status"] == "active"),
+        "retired_excluded": snap["counts"]["retired"] if not include_retired else 0,
+        "total_exported": len(problems_rows),
+        "canary": CANARY,
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return manifest
+
+
+def _summarize_eval_results(
+    results: List[Dict[str, Any]],
+    *,
+    model: str,
+    harness: str,
+    reasoning_effort: str,
+    source: str = "eab-eval",
+) -> Dict[str, Any]:
+    n_total = max(1, len(results))
+    n_valid = sum(1 for r in results if r["certificate_passed"])
+    clamped = [max(1.0, r["effective_speedup"]) if r["certificate_passed"] else 1.0 for r in results]
+    valid_only = [r["effective_speedup"] for r in results if r["certificate_passed"] and r["effective_speedup"] > 0]
+    geomean_all = math.exp(sum(math.log(v) for v in clamped) / n_total) if results else 1.0
+    geomean_valid = math.exp(sum(math.log(v) for v in valid_only) / len(valid_only)) if valid_only else 0.0
+    mean_pct = sum(min(100.0, r["pct_of_best_known"]) for r in results) / n_total if results else 0.0
+
+    return {
+        "benchmark": PROJECT_TITLE,
+        "eab_version": __version__,
+        "source": source,
+        "evaluated_at": now_iso(),
+        "model": model,
+        "harness": harness,
+        "reasoning_effort": reasoning_effort,
+        "summary": {
+            "active_problems": len(results),
+            "certificate_passed": n_valid,
+            "valid_rate": round(n_valid / n_total, 4) if results else 0.0,
+            "geomean_speedup": round(geomean_all, 3),
+            "valid_geomean_speedup": round(geomean_valid, 3),
+            "peak_speedup": round(max((r["effective_speedup"] for r in results), default=0.0), 3),
+            "limit_proximity_pct": round(mean_pct, 1),
+            "new_limits_set": sum(1 for r in results if r.get("new_best_known")),
+        },
+        "results": results,
+    }
+
+
+def evaluate_attempts(
+    attempts_path: Path,
+    root_or_release: Path,
+    *,
+    model: str = "",
+    harness: str = "",
+    reasoning_effort: str = "",
+) -> Dict[str, Any]:
+    """Grade JSONL model/agent attempts against every active Harbor task's `environment/baseline.py` (`1.00x`)."""
+    cfg = load_config(root_or_release) if (root_or_release / "eab.json").is_file() else load_config(Path("."))
+    best_known_map: Dict[str, float] = {}
+    active_ids: List[str] = []
+
+    manifest_jsonl = root_or_release / "benchmark" / "problems.jsonl"
+    if manifest_jsonl.is_file():
+        for line in manifest_jsonl.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            pid = row["id"]
+            active_ids.append(pid)
+            best_known_map[pid] = max(1.0, float(row.get("best_known_speedup") or 1.0))
+    else:
+        snap = load_benchmark_snapshot(root_or_release)
+        for p in snap["active_problems"]:
+            active_ids.append(p["id"])
+            best_known_map[p["id"]] = max(1.0, float(p.get("best_known_speedup") or 1.0))
+
+    attempts_by_id: Dict[str, Dict[str, Any]] = {}
+    for idx, line in enumerate(attempts_path.read_text(encoding="utf-8").splitlines(), start=1):
+        s = line.strip()
+        if not s:
+            continue
+        obj = json.loads(s)
+        pid = str(obj.get("id") or "").strip()
+        if not pid:
+            raise ValueError(f"{attempts_path}:{idx}: each JSONL line must contain `'id'`.")
+        attempts_by_id[pid] = obj
+
+    results: List[Dict[str, Any]] = []
+    for pid in active_ids:
+        tdir = root_or_release / "tasks" / pid
+        rec = load_problem(tdir, allowed_tracks=cfg["tracks"])
+        best_known = best_known_map.get(pid, 1.0)
+        att = attempts_by_id.get(pid)
+        if att is None or att.get("code") in (None, ""):
+            results.append({
+                "id": pid,
+                "track": rec.track,
+                "verdict": "abstained",
+                "certificate_passed": False,
+                "effective_speedup": 0.0,
+                "best_known_speedup": best_known,
+                "pct_of_best_known": 0.0,
+                "detail": "no code submitted",
+            })
+            continue
+
+        code = str(att["code"])
+        try:
+            res = evaluate_solution(rec, code, f"{pid}/attempt.py", min_step=0.0)
+        except Exception as exc:  # noqa: BLE001
+            results.append({
+                "id": pid,
+                "track": rec.track,
+                "verdict": "invalid",
+                "certificate_passed": False,
+                "effective_speedup": 0.0,
+                "best_known_speedup": best_known,
+                "pct_of_best_known": 0.0,
+                "detail": f"{type(exc).__name__}: {exc}",
+            })
+            continue
+
+        cert_ok = bool(res.get("certificate_passed"))
+        eff = float(res.get("effective_speedup") or 0.0) if cert_ok else 0.0
+        ref_ceil = max(best_known, eff, 1.0)
+        pct = round(100.0 * eff / ref_ceil, 1) if (cert_ok and ref_ceil > 0) else 0.0
+        results.append({
+            "id": pid,
+            "track": rec.track,
+            "verdict": "valid" if cert_ok else "invalid",
+            "certificate_passed": cert_ok,
+            "effective_speedup": round(eff, 3),
+            "pooled_speedup": round(float(res.get("pooled_speedup") or 0.0), 3) if cert_ok else 0.0,
+            "baseline_ms": res.get("baseline_ms"),
+            "solution_ms": res.get("solution_ms"),
+            "best_known_speedup": round(best_known, 3),
+            "pct_of_best_known": pct,
+            "new_best_known": bool(cert_ok and eff > best_known + 1e-6),
+            "detail": res.get("detail", ""),
+            **({"timing_groups": res["timing_groups"]} if res.get("timing_groups") else {}),
+        })
+
+    return _summarize_eval_results(
+        results,
+        model=model,
+        harness=harness,
+        reasoning_effort=reasoning_effort,
+        source="eab-eval",
+    )
+
+
+def import_harbor_job(
+    job_dir: Path,
+    repo_root: Path,
+    *,
+    model: str = "",
+    harness: str = "",
+    reasoning_effort: str = "",
+) -> Dict[str, Any]:
+    """Import a `harbor run` job directory (reading trial `result.json` + `/logs/verifier/reward.json`) into EAB."""
+    snap = load_benchmark_snapshot(repo_root)
+    active_by_id = {p["id"]: p for p in snap["active_problems"]}
+
+    trial_by_task: Dict[str, Dict[str, Any]] = {}
+    detected_h = harness
+    detected_m = model
+
+    for res_file in sorted(job_dir.glob("*/result.json")):
+        try:
+            data = json.loads(res_file.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        raw_name = str(data.get("task_name") or res_file.parent.name.split("__")[0]).strip()
+        pid = raw_name.split("/")[-1]
+        if pid not in active_by_id:
+            continue
+        ag_info = data.get("agent_info") or {}
+        if not detected_h and ag_info.get("name"):
+            detected_h, _ = canonical("harness", str(ag_info["name"]))
+        m_info = ag_info.get("model_info") or {}
+        if not detected_m and m_info.get("name"):
+            raw_m = str(m_info["name"]).split("/")[-1]
+            detected_m, _ = canonical("model", raw_m)
+
+        v_res = data.get("verifier_result") or {}
+        rewards = v_res.get("rewards") or {}
+        eff = float(rewards.get("effective_speedup", rewards.get("reward", 0.0)) or 0.0)
+        cert_ok = bool(rewards.get("certificate_passed", 1 if eff > 0.0 else 0))
+        if pid not in trial_by_task or eff > trial_by_task[pid]["effective_speedup"]:
+            trial_by_task[pid] = {
+                "certificate_passed": cert_ok,
+                "effective_speedup": round(eff, 3) if cert_ok else 0.0,
+                "pooled_speedup": round(float(rewards.get("pooled_speedup", eff) or 0.0), 3) if cert_ok else 0.0,
+                "baseline_ms": rewards.get("baseline_ms"),
+                "solution_ms": rewards.get("solution_ms"),
+            }
+
+    results: List[Dict[str, Any]] = []
+    for pid, item in active_by_id.items():
+        best_known = max(1.0, float(item.get("best_known_speedup") or 1.0))
+        tr = trial_by_task.get(pid)
+        if tr is None:
+            results.append({
+                "id": pid,
+                "track": item["track"],
+                "verdict": "abstained",
+                "certificate_passed": False,
+                "effective_speedup": 0.0,
+                "best_known_speedup": best_known,
+                "pct_of_best_known": 0.0,
+                "detail": "missing trial in Harbor job directory",
+            })
+            continue
+        eff = tr["effective_speedup"]
+        cert_ok = tr["certificate_passed"]
+        ref_ceil = max(best_known, eff, 1.0)
+        pct = round(100.0 * eff / ref_ceil, 1) if cert_ok else 0.0
+        results.append({
+            "id": pid,
+            "track": item["track"],
+            "verdict": "valid" if cert_ok else "invalid",
+            "certificate_passed": cert_ok,
+            "effective_speedup": eff,
+            "pooled_speedup": tr["pooled_speedup"],
+            "baseline_ms": tr["baseline_ms"],
+            "solution_ms": tr["solution_ms"],
+            "best_known_speedup": best_known,
+            "pct_of_best_known": pct,
+            "new_best_known": bool(cert_ok and eff > best_known + 1e-6),
+            "detail": f"imported from Harbor trial ({eff:.2f}x)" if cert_ok else "certificate failed in Harbor verifier",
+        })
+
+    return _summarize_eval_results(
+        results,
+        model=detected_m,
+        harness=detected_h,
+        reasoning_effort=reasoning_effort,
+        source="harbor-run",
+    )

@@ -1,0 +1,98 @@
+"""Repository configuration, canonical tracks, certificate categories, and lifecycle decisions."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Set
+
+CONFIG_FILE = "eab.json"
+
+DEFAULT_TRACKS: Dict[str, str] = {
+    "sequence-matrix-kernels": "Sequence & Structured Matrix Kernels",
+    "convex-optimal-transport": "Convex Optimization & Optimal Transport",
+    "graph-combinatorial": "Graph & Combinatorial Optimization",
+    "linear-algebra-pde": "Numerical Linear Algebra & PDE Simulation",
+    "signal-statistics": "Signal Recovery & Statistical Inference",
+    "algebra-geometry-coding": "Exact Algebra, Computational Geometry & Coding",
+}
+
+CERTIFICATE_TYPES: Dict[str, str] = {
+    "primal-dual-gap": "Primal-Dual Duality Gap Certificate",
+    "exact-lp-slackness": "Exact Rational Primal-Dual Complementary Slackness",
+    "kkt-implicit-residual": "KKT & Implicit-Differentiation Residual Certificate",
+    "arbitrary-precision-oracle": "Out-of-Clock Arbitrary-Precision (Decimal/Rational) Oracle",
+    "operator-invariant": "Exact Algebraic / Conservation / Operator Residual Certificate",
+}
+
+DEFAULT_CONFIG: Dict[str, Any] = {
+    "maintainers": ["@jweihe"],
+    "admission": {
+        "min_baseline_batch_ms": 25.0,
+        "max_baseline_batch_ms": 10000.0,
+        "min_first_record_speedup": 1.2,
+        "min_incumbent_gain": 1.1,
+    },
+    "tracks": DEFAULT_TRACKS,
+    "llm_review": {"model": "gpt-6.3-astra", "max_per_pr": 3},
+}
+
+
+def load_config(repo_root: Path) -> Dict[str, Any]:
+    path = repo_root / CONFIG_FILE
+    if not path.is_file():
+        return json.loads(json.dumps(DEFAULT_CONFIG))
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+    if "maintainers" in raw:
+        cfg["maintainers"] = list(raw["maintainers"])
+    for key in ("admission", "tracks", "llm_review"):
+        if isinstance(raw.get(key), dict):
+            cfg[key].update(raw[key])
+    return cfg
+
+
+def maintainer_handles(cfg: Dict[str, Any]) -> Set[str]:
+    return {str(h).strip().lstrip("@").lower() for h in cfg.get("maintainers", ()) if str(h).strip()}
+
+
+def is_maintainer(cfg: Dict[str, Any], handle: str) -> bool:
+    clean = (handle or "").strip().lstrip("@").lower()
+    return bool(clean and clean in maintainer_handles(cfg))
+
+
+def load_lifecycle(repo_root: Path) -> List[Dict[str, Any]]:
+    path = repo_root / "maintainers" / "lifecycle.json"
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data.get("decisions", []) if isinstance(data, dict) else []
+    return [dict(r) for r in rows if isinstance(r, dict) and r.get("id") and r.get("action")]
+
+
+def lifecycle_by_problem(repo_root: Path) -> Dict[str, Dict[str, Any]]:
+    """Latest lifecycle ruling per problem id (`active`, `retire`, `void`)."""
+    state: Dict[str, Dict[str, Any]] = {}
+    for row in load_lifecycle(repo_root):
+        pid = str(row["id"]).strip()
+        action = str(row["action"]).strip().lower()
+        if action in ("accept", "active"):
+            state[pid] = {**row, "status": "active"}
+        elif action in ("retire", "retired"):
+            state[pid] = {**row, "status": "retired"}
+        elif action == "void":
+            state[pid] = {**row, "status": "void"}
+    return state
+
+
+def load_recorded_speedups(repo_root: Path) -> Dict[str, List[Dict[str, Any]]]:
+    """Canonical Ubuntu CI paired-timing records stored in `maintainers/records.json`."""
+    path = repo_root / "maintainers" / "records.json"
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for row in data.get("records", ()):
+        if isinstance(row, dict) and row.get("id"):
+            out.setdefault(str(row["id"]), []).append(dict(row))
+    return out

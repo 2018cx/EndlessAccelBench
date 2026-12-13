@@ -1,0 +1,41 @@
+name: Referee
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  referee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[science]"
+      - name: Pull-request admission & TBS rubric review
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: eab review --base "origin/$BASE_REF" --author "$AUTHOR" --json referee-verdict.json
+      - name: Validate all Harbor tasks and baselines
+        run: eab check --require-science
+      - name: Smoke-test Harbor verifier contract (reward.txt & reward.json)
+        run: |
+          TMP_DIR="$(mktemp -d)"
+          EAB_SOLUTION_PATH="$TMP_DIR/solution.py" bash tasks/certified-asymmetric-uot/solution/solve.sh
+          HARBOR_VERIFIER_LOG_DIR="$TMP_DIR/logs" EAB_SOLUTION_PATH="$TMP_DIR/solution.py" bash tasks/certified-asymmetric-uot/tests/test.sh
+          test -s "$TMP_DIR/logs/reward.txt"
+          test -s "$TMP_DIR/logs/reward.json"
+          rm -rf "$TMP_DIR"
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v

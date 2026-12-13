@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "endless-accel-bench"
+version = "0.1.0"
+description = "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+science = ["numpy>=1.26", "scipy>=1.11"]
+
+[project.urls]
+Homepage = "https://halley-lab.github.io/EndlessAccelBench/"
+Repository = "https://github.com/Halley-Lab/EndlessAccelBench"
+Contributing = "https://github.com/Halley-Lab/EndlessAccelBench/blob/main/docs/contributing.md"
+
+[project.scripts]
+eab = "eab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["eab*"]
+
+[tool.setuptools.package-data]
+eab = ["registry.json"]

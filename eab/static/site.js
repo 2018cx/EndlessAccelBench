@@ -50,6 +50,25 @@ for (const copy of document.querySelectorAll(".copy")) {
   });
 }
 
+for (const toggle of document.querySelectorAll("[data-board-toggle]")) {
+  toggle.addEventListener("click", event => {
+    const btn = event.target.closest("button[data-mode]");
+    if (!btn) return;
+    const onlyBest = btn.dataset.mode === "best";
+    for (const b of toggle.querySelectorAll("button[data-mode]")) {
+      b.setAttribute("aria-pressed", b === btn);
+    }
+    const tbody = toggle.closest('[role="tabpanel"]')?.querySelector("tbody");
+    if (!tbody) return;
+    for (const row of tbody.rows) {
+      row.hidden = onlyBest && row.dataset.best !== "true";
+      if (!row.hidden) {
+        row.cells[0].textContent = onlyBest ? row.cells[0].dataset.bestRank : row.cells[0].dataset.rank;
+      }
+    }
+  });
+}
+
 for (const sort of document.querySelectorAll(".sort")) {
   sort.addEventListener("click", () => {
     const header = sort.parentElement;
@@ -59,7 +78,10 @@ for (const sort of document.querySelectorAll(".sort")) {
     const asc = previous ? previous === "descending" : column === 0;
     for (const th of header.parentElement.cells) th.removeAttribute("aria-sort");
     header.setAttribute("aria-sort", asc ? "ascending" : "descending");
-    const value = row => parseFloat(row.cells[column].textContent);
+    const value = row => {
+      const cell = row.cells[column];
+      return cell.dataset.sort !== undefined ? Number(cell.dataset.sort) : parseFloat(cell.textContent);
+    };
     const sorted = [...tbody.rows].sort((a, b) => (value(a) - value(b)) * (asc ? 1 : -1));
     tbody.append(...sorted);
   });

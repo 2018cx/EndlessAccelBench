@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 import shutil
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from eab.benchmark import load_benchmark_snapshot
 from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS
@@ -44,10 +44,19 @@ class Run:
 
 def _runs(snap: Row) -> List[Run]:
     # Keep repeat sweeps separate, even when their model, harness and effort match.
-    order = {(r["model"], r["harness"]): i for i, r in enumerate(snap["leaderboards"]["blind_pairs"])}
+    order = {
+        (r["model"], r["harness"], (r.get("reasoning_effort") or "").strip().lower()): i
+        for i, r in enumerate(snap["leaderboards"]["blind_pairs"])
+    }
     runs = []
     seen = {}
-    for ev in sorted(snap["evaluations"], key=lambda e: order.get((e.get("model"), e.get("harness")), len(order))):
+    for ev in sorted(
+        snap["evaluations"],
+        key=lambda e: order.get(
+            (e.get("model"), e.get("harness"), (e.get("reasoning_effort") or "").strip().lower()),
+            len(order),
+        ),
+    ):
         model = ev.get("model") or "Undisclosed"
         harness = ev.get("harness") or "Unspecified"
         label = " · ".join(filter(None, (harness, ev.get("reasoning_effort"))))
@@ -70,8 +79,9 @@ def _limit(task: Row, runs: List[Run]) -> float:
 
 def _hero(snap: Row, peak: float) -> str:
     counts, boards = snap["counts"], snap["leaderboards"]
+    unique_models = counts.get("blind_models_ranked") or len({r["model"] for r in boards["blind_models"]})
     stats = [
-        (counts["active"], "Verified tasks"), (len(boards["blind_models"]), "Models"),
+        (counts["active"], "Verified tasks"), (unique_models, "Models"),
         (len(boards["blind_harnesses"]), "Harnesses"),
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
@@ -109,14 +119,22 @@ def _hero(snap: Row, peak: float) -> str:
     <a class="flow" href="docs/#lifecycle" title="Task lifecycle and dynamic saturation retirement"><ol>{flow}</ol></a>"""
 
 
-def _table(headers: List[str], body: List[str], caption: str, *, sortable: bool = False) -> str:
+def _table(
+    headers: List[str],
+    body: List[str],
+    caption: str,
+    *,
+    sortable: bool = False,
+    left_cols: Tuple[int, ...] = (),
+) -> str:
     if not body:
         return '<p class="note">No results recorded yet.</p>'
     cols = []
     for i, heading in enumerate(headers):
+        cls = ' class="effort-col"' if i in left_cols else ""
         if sortable and i != 1:
             heading = f'<button class="sort">{heading}{icon("sort")}</button>'
-        cols.append(f'<th scope="col">{heading}</th>')
+        cols.append(f'<th scope="col"{cls}>{heading}</th>')
     return (
         f'<div class="scroll" role="region" aria-label="{escape(caption)}" tabindex="0"><table>'
         f'<thead><tr>{"".join(cols)}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
@@ -127,28 +145,86 @@ def _bar(value: float) -> str:
     return f'<span class="rail"><span style="width:{min(100, max(0, value)):.2f}%"></span></span>'
 
 
-def _ranking(rows: List[Row], kind: str) -> str:
+def _effort_badge(effort: str) -> str:
+    eff = (effort or "").strip().lower()
+    if not eff:
+        return '<span class="effort" data-tier="unreported">—</span>'
+    tier = (
+        "ultra" if eff in ("ultra", "max", "extended")
+        else "xhigh" if eff == "xhigh"
+        else "high" if eff == "high"
+        else "standard"
+    )
+    return f'<span class="effort" data-tier="{tier}">{escape(eff)}</span>'
+
+
+def _ranking(
+    rows: List[Row],
+    kind: str,
+    *,
+    note: str = "",
+    best_key: str = "",
+    best_label: str = "",
+) -> str:
+    show_effort = kind in ("Model", "Model × Harness")
     body = []
+    best_idx = 0
     for i, r in enumerate(rows, 1):
         if kind == "Agent harness":
             name = escape(r["label"])
+            cfgs = r.get("configurations") or []
+            if cfgs:
+                name += f'<small>{escape(" · ".join(cfgs))}</small>'
         else:
             name = escape(r["model"])
             if kind == "Model × Harness":
                 name += f'<small>{escape(r["harness"])}</small>'
+            elif r.get("harnesses"):
+                name += f'<small>{escape(" · ".join(r["harnesses"]))}</small>'
         pct = r["limit_proximity_pct"]
+        effort_td = ""
+        if show_effort:
+            eff_rank = int(r.get("effort_rank", 0))
+            effort_td = f'<td class="effort-col" data-sort="{eff_rank}">{_effort_badge(r.get("reasoning_effort") or "")}</td>'
+        best_attr = ""
+        rank_attrs = f'data-sort="{i}" data-rank="{i:02}"'
+        if best_key:
+            is_best = bool(r.get(best_key, True))
+            best_attr = f' data-best="{"true" if is_best else "false"}"'
+            if is_best:
+                best_idx += 1
+                rank_attrs += f' data-best-rank="{best_idx:02}"'
         body.append(
-            f'<tr><td>{i:02}</td><th scope="row">{name}</th>'
+            f'<tr{best_attr}><td {rank_attrs}>{i:02}</td><th scope="row">{name}</th>'
+            f'{effort_td}'
             f'<td><div class="proximity">{_bar(pct)}{pct:.1f}%</div></td>'
             f'<td><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
             f'<td>{r["peak_speedup"]:.2f}×</td><td>{r["limits_held"]}</td>'
             f'<td>{r["tasks_accelerated"]}/{r["tasks_total"]}</td></tr>'
         )
-    table = _table(["Rank", kind, "Proximity to limit", "Geomean", "Peak", "Limits held", "Tasks &gt;1×"],
-                   body, kind + " ranking", sortable=True)
-    return table + (
+    headers = ["Rank", kind] + (["Effort"] if show_effort else []) + [
+        "Proximity to limit", "Geomean", "Peak", "Limits held", "Tasks &gt;1×"
+    ]
+    left_cols = (2,) if show_effort else ()
+    header_bar = f'<p class="note">{note}</p>' if note else ""
+    if best_key and body:
+        header_bar = (
+            f'<div class="board-bar"><p class="note">{note}</p>'
+            '<div class="effort-switch" role="group" aria-label="Reasoning effort view" data-board-toggle>'
+            '<button type="button" data-mode="all" aria-pressed="true">All effort tiers</button>'
+            f'<button type="button" data-mode="best" aria-pressed="false">{escape(best_label)}</button>'
+            "</div></div>"
+        )
+    effort_clause = (
+        "Different reasoning-effort settings are ranked as distinct entries. "
+        if show_effort
+        else "Each harness aggregates its best certified result per task. "
+    )
+    table = _table(headers, body, kind + " ranking", sortable=True, left_cols=left_cols)
+    return header_bar + table + (
         '<p class="fine">Ranked by average proximity to the best-known limit (S*), then geometric-mean speedup. '
-        'Missing or failed attempts earn 0% proximity. Geometric means use a 1.00× floor.</p>'
+        + effort_clause
+        + 'Missing or failed attempts earn 0% proximity. Geometric means use a 1.00× floor.</p>'
     )
 
 
@@ -187,13 +263,26 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str
 def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -> str:
     boards = snap["leaderboards"]
     entries = [
-        ("models", icon("model") + "Models", '<p class="note">Controlled blind models · Best certified result per task across harnesses.</p>'
-         + _ranking(boards["blind_models"], "Model")),
-        ("harnesses", icon("harness") + "Agent Harnesses", '<p class="note">Controlled blind agent harnesses · Best certified result per task across models.</p>'
-         + _ranking(boards["blind_harnesses"], "Agent harness")),
+        ("models", icon("model") + "Models", _ranking(
+            boards["blind_models"],
+            "Model",
+            note="Controlled blind models · Each (model, reasoning effort) tier is ranked separately across harnesses.",
+            best_key="best_for_model",
+            best_label="Best per model",
+        )),
+        ("harnesses", icon("harness") + "Agent Harnesses", _ranking(
+            boards["blind_harnesses"],
+            "Agent harness",
+            note="Controlled blind agent harnesses · Best certified result per task across models, with contributing model and effort tiers disclosed.",
+        )),
         ("matrix", icon("matrix") + "Model × Harness", _matrix(snap["active_problems"], runs, limits)),
-        ("arena", icon("arena") + "All-Time Arena Limits", '<p class="note">Historical arena submissions and saved evaluations on verified tasks. Shared solutions credit each recorded pair.</p>'
-         + _ranking(boards["pairs"], "Model × Harness")),
+        ("arena", icon("arena") + "All-Time Arena Limits", _ranking(
+            boards["pairs"],
+            "Model × Harness",
+            note="Historical arena submissions and saved evaluations on verified tasks, segmented by (harness, model, reasoning effort).",
+            best_key="best_for_pair",
+            best_label="Best per pair",
+        )),
         ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">Contribution guide →</a>'),
     ]
     return f"""<section id="leaderboards" class="section">
@@ -353,6 +442,7 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
         "Only verified tasks count toward rankings. Staging tasks await calibration. Retired tasks remain archived.",
         "Raw speedup is relative to the proposer's locked 1.00× baseline. S* includes certified blind and arena runs.",
         "Rank by mean proximity to S* (capped at 100% per task), then geometric-mean speedup (floor 1.00×).",
+        "Models and Arena pair standings treat each (model, reasoning_effort) tier as a separate entry.",
         "Use the task_limits mapping for S*. Task best_known_speedup records the arena reference.",
         "", "## Resources", "", f"- [Snapshot]({HOME}benchmark.json)", f"- [Evaluation]({HOME}docs/#evaluation)",
         f"- [Contributors]({HOME}contributors/)", f"- [Lifecycle]({HOME}docs/#lifecycle)", f"- [Repository]({REPO})",

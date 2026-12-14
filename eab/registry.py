@@ -146,8 +146,31 @@ def is_scored_model(model: str) -> bool:
     return bool(m) and m not in RESERVED_MODELS and m not in _HUMAN_TOKENS
 
 
+def normalize_effort(effort: Optional[str]) -> str:
+    return (effort or "").strip().lower()
+
+
+def effort_rank(effort: Optional[str]) -> int:
+    order = {
+        "": 0,
+        "none": 0,
+        "unavailable": 1,
+        "minimal": 2,
+        "low": 3,
+        "medium": 4,
+        "auto": 5,
+        "default": 5,
+        "high": 6,
+        "xhigh": 7,
+        "extended": 8,
+        "max": 8,
+        "ultra": 9,
+    }
+    return order.get(normalize_effort(effort), 5)
+
+
 def format_model_tier(model: str, effort: Optional[str]) -> str:
-    e = (effort or "").strip().lower()
+    e = normalize_effort(effort)
     if not model or not is_scored_model(model) or e in NON_TIER_EFFORTS:
         return model
     return f"{model} ({e})"
@@ -191,6 +214,28 @@ class Attribution:
     @property
     def scored_pairs(self) -> List[Tuple[str, str]]:
         return [] if self.human else [(h, m) for h, m in self.pairs if h and is_scored_model(m)]
+
+    @property
+    def scored_triples(self) -> List[Tuple[str, str, str]]:
+        if self.human:
+            return []
+        out: List[Tuple[str, str, str]] = []
+        for idx, (h, m) in enumerate(self.pairs):
+            if h and is_scored_model(m):
+                eff = normalize_effort(self.reasoning_efforts[idx] if idx < len(self.reasoning_efforts) else None)
+                out.append((h, m, eff))
+        return out
+
+    @property
+    def scored_model_tiers(self) -> List[Tuple[str, str]]:
+        if self.human:
+            return []
+        out: List[Tuple[str, str]] = []
+        for idx, (_, m) in enumerate(self.pairs):
+            if is_scored_model(m):
+                eff = normalize_effort(self.reasoning_efforts[idx] if idx < len(self.reasoning_efforts) else None)
+                out.append((m, eff))
+        return list(dict.fromkeys(out))
 
     @property
     def display_pairs(self) -> List[Tuple[str, str]]:

@@ -10,7 +10,7 @@ Run an agent in Harbor or submit model responses directly through the minimal sc
 - **Geometric-mean speedup (×)** uses `max(1, speedup)` on each verified task. Missing and failed attempts count as 1.00×.
 - **Limits held** counts verified tasks where an entry matches S* above 1.00×. Ties count for each holder.
 
-The controlled blind boards use the best certified saved result per task for each model or harness. The matrix displays individual runs, including slowdowns. The all-time arena also includes maintained solution records. Rankings use proximity, then geometric-mean speedup, limits held and peak speedup.
+The controlled blind Models board ranks each `(model, reasoning_effort)` configuration as a separate entry using its best certified saved result per task across harnesses, with a toggle to collapse to the best effort tier per base model. The Agent Harnesses board ranks each harness by its best certified result per task and discloses the contributing model and effort configurations. The matrix displays individual runs, including slowdowns. The all-time arena also includes maintained solution records segmented by `(harness, model, reasoning_effort)`. Rankings use proximity, then geometric-mean speedup, limits held and peak speedup.
 
 ## 2. Agent track with Harbor
 
@@ -28,7 +28,7 @@ eab import-harbor jobs/<timestamp> \
   --harness codex \
   --model gpt-6.3-astra \
   --effort xhigh \
-  --save-run evaluations/codex__gpt-6.3-astra.json
+  --save-run evaluations/codex__gpt-6.3-astra__xhigh.json
 ```
 
 ---
@@ -52,7 +52,7 @@ To compare base or reasoning models apples-to-apples without heavy agentic tooli
      --model gpt-6.3-astra \
      --harness minimal-scaffold \
      --effort xhigh \
-     --save-run evaluations/minimal-scaffold__gpt-6.3-astra.json
+     --save-run evaluations/minimal-scaffold__gpt-6.3-astra__xhigh.json
    ```
 
 Saved JSON files under `evaluations/` are automatically aggregated into the **Models**, **Agent Harnesses**, and **Model × Harness** leaderboards by `eab scores` and `eab site`.

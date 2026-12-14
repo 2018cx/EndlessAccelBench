@@ -30,7 +30,15 @@ from eab.problem import (
     load_problem,
     parse_solution_meta,
 )
-from eab.registry import ATTRIBUTION_SCHEMA, canonical, harness_label, is_scored_model
+from eab.registry import (
+    ATTRIBUTION_SCHEMA,
+    canonical,
+    effort_rank,
+    format_model_tier,
+    harness_label,
+    is_scored_model,
+    normalize_effort,
+)
 
 
 def now_iso() -> str:
@@ -126,37 +134,55 @@ def _build_entity_boards(
                     best_by_pid[pid] = round(sp, 3)
     n_active = len(active_ids)
 
-    model_best: Dict[str, Dict[str, float]] = {}
+    model_best: Dict[Tuple[str, str], Dict[str, float]] = {}
+    model_harnesses: Dict[Tuple[str, str], Dict[str, str]] = {}
     harness_best: Dict[str, Dict[str, float]] = {}
-    pair_best: Dict[Tuple[str, str], Dict[str, float]] = {}
+    harness_configs: Dict[str, Dict[str, str]] = {}
+    pair_best: Dict[Tuple[str, str, str], Dict[str, float]] = {}
     solver_best: Dict[str, Dict[str, Any]] = {}
 
     def _record_attempt(
         pid: str,
         speedup: float,
         harnesses: Iterable[str],
-        models: Iterable[str],
-        pairs: Iterable[Tuple[str, str]],
+        model_tiers: Iterable[Tuple[str, str]],
+        triples: Iterable[Tuple[str, str, str]],
         solver: str = "",
         agent_badge: str = "",
     ) -> None:
         if pid not in best_by_pid or speedup <= 0.0:
             return
-        for m in models:
+        for h, m, eff in triples:
+            eff_norm = normalize_effort(eff)
             if is_scored_model(m):
-                cur = model_best.setdefault(m, {})
+                m_key = (m, eff_norm)
+                cur = model_best.setdefault(m_key, {})
+                if speedup > cur.get(pid, 0.0):
+                    cur[pid] = speedup
+                    if h:
+                        model_harnesses.setdefault(m_key, {})[pid] = h
+            if h:
+                cur_h = harness_best.setdefault(h, {})
+                if speedup > cur_h.get(pid, 0.0):
+                    cur_h[pid] = speedup
+                    if is_scored_model(m):
+                        harness_configs.setdefault(h, {})[pid] = format_model_tier(m, eff_norm)
+            if h and is_scored_model(m):
+                p_key = (h, m, eff_norm)
+                cur_p = pair_best.setdefault(p_key, {})
+                if speedup > cur_p.get(pid, 0.0):
+                    cur_p[pid] = speedup
+        for m, eff in model_tiers:
+            eff_norm = normalize_effort(eff)
+            if is_scored_model(m):
+                cur = model_best.setdefault((m, eff_norm), {})
                 if speedup > cur.get(pid, 0.0):
                     cur[pid] = speedup
         for h in harnesses:
             if h:
-                cur = harness_best.setdefault(h, {})
-                if speedup > cur.get(pid, 0.0):
-                    cur[pid] = speedup
-        for h, m in pairs:
-            if h and is_scored_model(m):
-                cur = pair_best.setdefault((h, m), {})
-                if speedup > cur.get(pid, 0.0):
-                    cur[pid] = speedup
+                cur_h = harness_best.setdefault(h, {})
+                if speedup > cur_h.get(pid, 0.0):
+                    cur_h[pid] = speedup
         if solver:
             s_entry = solver_best.setdefault(solver, {"scores": {}, "agents": set()})
             if speedup > s_entry["scores"].get(pid, 0.0):
@@ -169,12 +195,26 @@ def _build_entity_boards(
         for p in active_problems:
             for rec in p.get("records", ()):
                 sp = float(rec.get("effective_speedup") or 0.0)
+                rec_triples = [
+                    (str(t[0]), str(t[1]), normalize_effort(str(t[2]) if len(t) > 2 else ""))
+                    for t in rec.get("triples", ())
+                    if len(t) >= 2
+                ]
+                if not rec_triples:
+                    rec_triples = [(str(pair[0]), str(pair[1]), "") for pair in rec.get("pairs", ()) if len(pair) == 2]
+                rec_m_tiers = [
+                    (str(mt[0]), normalize_effort(str(mt[1]) if len(mt) > 1 else ""))
+                    for mt in rec.get("model_tiers", ())
+                    if len(mt) >= 1
+                ]
+                if not rec_m_tiers:
+                    rec_m_tiers = [(str(m), "") for m in rec.get("models", ())]
                 _record_attempt(
                     p["id"],
                     sp,
                     rec.get("harnesses", ()),
-                    rec.get("models", ()),
-                    [tuple(pair) for pair in rec.get("pairs", ()) if len(pair) == 2],
+                    rec_m_tiers,
+                    rec_triples,
                     solver=str(rec.get("solver") or ""),
                     agent_badge=str(rec.get("badge") or ""),
                 )
@@ -183,6 +223,7 @@ def _build_entity_boards(
     for run in eval_runs:
         raw_h = str(run.get("harness") or "").strip()
         raw_m = str(run.get("model") or "").strip()
+        eff_norm = normalize_effort(str(run.get("reasoning_effort") or ""))
         h_slug, _ = canonical("harness", raw_h) if raw_h else ("", False)
         m_slug, _ = canonical("model", raw_m) if raw_m else ("", False)
         for row in run.get("results", ()):
@@ -194,8 +235,8 @@ def _build_entity_boards(
                 pid,
                 sp,
                 [h_slug] if h_slug else (),
-                [m_slug] if is_scored_model(m_slug) else (),
-                [(h_slug, m_slug)] if (h_slug and is_scored_model(m_slug)) else (),
+                [(m_slug, eff_norm)] if is_scored_model(m_slug) else (),
+                [(h_slug, m_slug, eff_norm)] if (h_slug and is_scored_model(m_slug)) else (),
             )
 
     def _summarize_board(
@@ -237,16 +278,38 @@ def _build_entity_boards(
                 "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
             }
             if kind == "model":
-                entry["model"] = key
+                m, eff = key
+                used_h = list(dict.fromkeys(
+                    model_harnesses.get(key, {})[pid]
+                    for pid in active_ids
+                    if pid in model_harnesses.get(key, {})
+                ))
+                entry["model"] = m
+                entry["reasoning_effort"] = eff
+                entry["effort_label"] = eff or "unreported"
+                entry["effort_rank"] = effort_rank(eff)
+                entry["model_tier"] = format_model_tier(m, eff)
+                entry["harnesses"] = used_h
+                entry["harness_labels"] = [harness_label(h) for h in used_h]
             elif kind == "harness":
+                used_cfgs = list(dict.fromkeys(
+                    harness_configs.get(key, {})[pid]
+                    for pid in active_ids
+                    if pid in harness_configs.get(key, {})
+                ))
                 entry["harness"] = key
                 entry["label"] = harness_label(key)
+                entry["configurations"] = used_cfgs
             elif kind == "pair":
-                h, m = key
+                h, m, eff = key
                 entry["harness"] = h
                 entry["harness_label"] = harness_label(h)
                 entry["model"] = m
-                entry["pair"] = f"{h} + {m}"
+                entry["reasoning_effort"] = eff
+                entry["effort_label"] = eff or "unreported"
+                entry["effort_rank"] = effort_rank(eff)
+                entry["model_tier"] = format_model_tier(m, eff)
+                entry["pair"] = f"{h} + {format_model_tier(m, eff)}"
             rows.append(entry)
 
         rows.sort(
@@ -255,8 +318,22 @@ def _build_entity_boards(
                 -r["geomean_speedup"],
                 -r["limits_held"],
                 -r["peak_speedup"],
+                -r.get("effort_rank", 0),
             )
         )
+        if kind == "model":
+            seen_models = set()
+            for r in rows:
+                is_first = r["model"] not in seen_models
+                r["best_for_model"] = is_first
+                seen_models.add(r["model"])
+        elif kind == "pair":
+            seen_pairs = set()
+            for r in rows:
+                base_pair = (r["harness"], r["model"])
+                is_first = base_pair not in seen_pairs
+                r["best_for_pair"] = is_first
+                seen_pairs.add(base_pair)
         return rows
 
     models_board = _summarize_board(model_best, "model")
@@ -374,8 +451,10 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
                 "affiliation": r_aff,
                 "badge": " + ".join(r_attr.badges()),
                 "models": r_attr.scored_models,
+                "model_tiers": [[m, eff] for m, eff in r_attr.scored_model_tiers],
                 "harnesses": r_attr.scored_harnesses,
                 "pairs": [[h, m] for h, m in r_attr.scored_pairs],
+                "triples": [[h, m, eff] for h, m, eff in r_attr.scored_triples],
                 "effective_speedup": eff,
                 "pooled_speedup": pooled,
                 "date": r.get("date", opened_at),
@@ -398,8 +477,10 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
                 "affiliation": sol_meta["affiliation"],
                 "badge": " + ".join(s_attr.badges()),
                 "models": s_attr.scored_models,
+                "model_tiers": [[m, eff] for m, eff in s_attr.scored_model_tiers],
                 "harnesses": s_attr.scored_harnesses,
                 "pairs": [[h, m] for h, m in s_attr.scored_pairs],
+                "triples": [[h, m, eff] for h, m, eff in s_attr.scored_triples],
                 "effective_speedup": 1.0,
                 "pooled_speedup": 1.0,
                 "date": opened_at,
@@ -539,7 +620,10 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
             "total": len(problems),
             "tracks_covered": sum(1 for t in track_summary if t["active_count"] > 0),
             "tracks_total": len(track_summary),
-            "models_ranked": len(models_board),
+            "models_ranked": len({r["model"] for r in models_board}),
+            "model_configs_ranked": len(models_board),
+            "blind_models_ranked": len({r["model"] for r in blind_models}),
+            "blind_model_configs_ranked": len(blind_models),
             "harnesses_ranked": len(harnesses_board),
             "evaluation_runs": len(eval_runs),
         },

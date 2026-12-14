@@ -352,6 +352,41 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertEqual(snap2["counts"]["active"], 6)
             self.assertEqual(snap2["counts"]["staging"], 0)
 
+    def test_reasoning_effort_separates_model_and_pair_leaderboard_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO_ROOT,
+                work,
+                ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
+            )
+            # Add a second evaluation sweep for `gpt-6.3-astra` at `medium` reasoning effort
+            xhigh_path = work / "evaluations" / "blind__codex__gpt-6.3-astra.json"
+            med_data = json.loads(xhigh_path.read_text(encoding="utf-8"))
+            med_data["reasoning_effort"] = "medium"
+            for row in med_data["results"]:
+                row["effective_speedup"] = round(max(1.05, float(row["effective_speedup"]) * 0.5), 3)
+            (work / "evaluations" / "blind__codex__gpt-6.3-astra__medium.json").write_text(
+                json.dumps(med_data, indent=2) + "\n", encoding="utf-8"
+            )
+
+            snap = load_benchmark_snapshot(work)
+            blind_m = snap["leaderboards"]["blind_models"]
+            astra_rows = [r for r in blind_m if r["model"] == "gpt-6.3-astra"]
+            self.assertEqual([r["reasoning_effort"] for r in astra_rows], ["xhigh", "medium"])
+            self.assertEqual([r["best_for_model"] for r in astra_rows], [True, False])
+            self.assertEqual(snap["counts"]["blind_models_ranked"], 4)
+            self.assertEqual(snap["counts"]["blind_model_configs_ranked"], 5)
+
+            site_dir = Path(tmp) / "site"
+            home = build_site(work, site_dir).read_text(encoding="utf-8")
+            self.assertIn('data-board-toggle', home)
+            self.assertIn("Best per model", home)
+            self.assertIn("Best per pair", home)
+            self.assertIn('data-tier="xhigh">xhigh</span>', home)
+            self.assertIn('data-tier="high">high</span>', home)
+            self.assertIn('data-tier="standard">medium</span>', home)
+
 
 if __name__ == "__main__":
     unittest.main()

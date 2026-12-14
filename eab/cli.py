@@ -289,48 +289,54 @@ def cmd_scores(args: argparse.Namespace) -> int:
     blind_h = boards.get("blind_harnesses") or []
     blind_p = boards.get("blind_pairs") or []
     if blind_m:
-        print("Controlled Blind Evaluation — Models Leaderboard")
+        print("Controlled Blind Evaluation — Models Leaderboard (by reasoning effort)")
         for idx, r in enumerate(blind_m, start=1):
+            label = r.get("model_tier") or r["model"]
             print(
-                f"  {idx:2d}. {r['model']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+                f"  {idx:2d}. {label:32s}  proximity={r['limit_proximity_pct']:5.1f}%  "
                 f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
                 f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
             )
         print("\nControlled Blind Evaluation — Agent Harnesses Leaderboard")
         for idx, r in enumerate(blind_h, start=1):
+            cfgs = ", ".join(r.get("configurations") or ())
+            suffix = f"  [{cfgs}]" if cfgs else ""
             print(
                 f"  {idx:2d}. {r['harness']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
                 f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
-                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
             )
         print("\nControlled Blind Evaluation — Model x Harness Pairs")
         for idx, r in enumerate(blind_p, start=1):
             print(
-                f"  {idx:2d}. {r['pair']:36s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+                f"  {idx:2d}. {r['pair']:44s}  proximity={r['limit_proximity_pct']:5.1f}%  "
                 f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
             )
         print("")
 
-    print("All-Time Open Arena — Models Leaderboard")
+    print("All-Time Open Arena — Models Leaderboard (by reasoning effort)")
     for idx, r in enumerate(boards["models"], start=1):
+        label = r.get("model_tier") or r["model"]
         print(
-            f"  {idx:2d}. {r['model']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+            f"  {idx:2d}. {label:32s}  proximity={r['limit_proximity_pct']:5.1f}%  "
             f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
             f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
         )
 
     print("\nAgent Harnesses Leaderboard")
     for idx, r in enumerate(boards["harnesses"], start=1):
+        cfgs = ", ".join(r.get("configurations") or ())
+        suffix = f"  [{cfgs}]" if cfgs else ""
         print(
             f"  {idx:2d}. {r['harness']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
             f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
-            f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+            f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
         )
 
-    print("\nModel x Harness Pairs")
+    print("\nModel x Harness Pairs (by reasoning effort)")
     for idx, r in enumerate(boards["pairs"], start=1):
         print(
-            f"  {idx:2d}. {r['pair']:36s}  proximity={r['limit_proximity_pct']:5.1f}%  "
+            f"  {idx:2d}. {r['pair']:44s}  proximity={r['limit_proximity_pct']:5.1f}%  "
             f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
         )
 

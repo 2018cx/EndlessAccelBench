@@ -140,7 +140,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     </section>
     <section class="section" id="tracks"><h2>Domain tracks</h2>
       <p class="note">{counts["tracks_covered"]} of {counts["tracks_total"]} tracks have a verified task.
-      Open tracks are especially welcome; there are no fixed per-track quotas.</p>
+      Novel non-duplicate bottlenecks are welcome across every track; there are no fixed per-track quotas.</p>
       <ul class="tracks">{"".join(tracks)}</ul>
       <h3>Create a task in 3 commands</h3>
       {command("eab new my-task --track signal-statistics --certificate operator-invariant --proposer @your-handle")}
@@ -152,7 +152,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
       <div><h3>6 red-team probes</h3><ol>{"".join(f"<li>{s}</li>" for s in probes)}</ol></div></div>
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
-      <p class="intro">Accepted tasks carry permanent proposer credit. Contributors whose tasks meet the v1.0 release bar
-      are invited to co-author the EndlessAccelBench Technical Report or receive core contributor acknowledgment.</p>
+      <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.
+      Technical Report co-authorship versus contributor acknowledgment is determined during the v1.0 release review based on overall verified contribution scope and calibration quality.</p>
       <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

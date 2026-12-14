@@ -77,6 +77,9 @@ def run_public_check(candidate_path: str = '/app/solution.py', baseline_path: st
 
 
 if __name__ == '__main__':
-    cand = sys.argv[1] if len(sys.argv) > 1 else '/app/solution.py'
-    base = sys.argv[2] if len(sys.argv) > 2 else '/app/baseline.py'
+    _here = Path(__file__).resolve().parent
+    _def_cand = str(_here / 'solution.py') if (_here / 'solution.py').is_file() else '/app/solution.py'
+    _def_base = str(_here / 'baseline.py') if (_here / 'baseline.py').is_file() else '/app/baseline.py'
+    cand = sys.argv[1] if len(sys.argv) > 1 else _def_cand
+    base = sys.argv[2] if len(sys.argv) > 2 else _def_base
     run_public_check(cand, base)

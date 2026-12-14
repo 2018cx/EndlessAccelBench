@@ -6,7 +6,7 @@ EndlessAccelBench combines **Endless dynamic rotation** with **versioned suite s
 
 A merged task without a maintainer ruling enters **Staging**. Reviewers run the six adversarial certificate probes, verify that hidden holdouts block fixed-step overfitting, and calibrate baseline timing. Use `eab ls --staging` to inspect the queue.
 
-## Verified benchmark (`Suite v0.1`)
+## Verified benchmark (`Suite v0.2`)
 
 Maintainers use `eab verify` to admit a calibrated task and assign Tier 1, 2, or 3. Verified tasks have status `active`. Only active tasks count toward current rankings and appear in the default `eab export` release. When the active task set changes, `suite_version` in `eab.json` advances (e.g. `v0.1` → `v0.2`) so saved reports record which exact task suite they were scored on.
 

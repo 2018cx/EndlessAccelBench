@@ -513,6 +513,18 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
         records_out.sort(key=lambda x: (x["effective_speedup"], x.get("date", "")))
         leader = records_out[-1] if records_out else None
 
+        for run in eval_runs:
+            for row in run.get("results", ()):
+                if row.get("certificate_passed") and str(row.get("id") or "") == rec.id:
+                    ev_eff = round(float(row.get("effective_speedup") or 0.0), 3)
+                    ev_pool = round(float(row.get("pooled_speedup") or ev_eff), 3)
+                    if ev_eff >= best_speedup and row.get("solution_ms") is not None:
+                        best_solution_ms = round(float(row["solution_ms"]), 2)
+                        if baseline_ms is None and row.get("baseline_ms") is not None:
+                            baseline_ms = round(float(row["baseline_ms"]), 2)
+                    best_speedup = max(best_speedup, ev_eff)
+                    best_pooled = max(best_pooled, ev_pool)
+
         item: Dict[str, Any] = {
             "id": rec.id,
             "dir": f"tasks/{rec.id}",

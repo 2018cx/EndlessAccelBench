@@ -19,40 +19,6 @@
       "reviewer": "@jweihe",
       "date": "2026-12-12T06:48:00Z",
       "note": "Verified single-thread CPU paired timing on Ubuntu CI (two-temperature single-precision warm start + safeguarded reduced Schur Newton)."
-    },
-    {
-      "id": "near-coincident-sinkhorn-divergence-v2",
-      "effective_speedup": 10.331,
-      "pooled_speedup": 10.89,
-      "baseline_ms": 62.1,
-      "solution_ms": 5.7,
-      "group_speedups": {
-        "delta-16": 10.331,
-        "delta-20": 11.389
-      },
-      "reviewer": "@jweihe",
-      "date": "2026-12-09T04:55:00Z",
-      "note": "Verified single-thread CPU paired timing on Ubuntu CI (delta-16=10.331x, delta-20=11.389x against double-double Newton baseline)."
-    },
-    {
-      "id": "high-dimensional-certified-ot",
-      "effective_speedup": 8.041,
-      "pooled_speedup": 8.42,
-      "baseline_ms": 6386.2,
-      "solution_ms": 794.2,
-      "reviewer": "@jweihe",
-      "date": "2026-12-09T11:55:00Z",
-      "note": "Verified single-thread CPU paired timing (coarse-to-fine entropic pricing + exact 2^-42 binary-rational primal network simplex)."
-    },
-    {
-      "id": "balanced-ot-marginal-response",
-      "effective_speedup": 7.885,
-      "pooled_speedup": 7.885,
-      "baseline_ms": 42.6,
-      "solution_ms": 5.4,
-      "reviewer": "@jweihe",
-      "date": "2026-12-12T06:48:00Z",
-      "note": "Verified single-thread CPU paired timing (entropy continuation + tensor cosine coarse Schur correction across 3 marginal directions)."
     }
   ]
 }

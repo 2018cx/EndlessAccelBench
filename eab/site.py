@@ -430,7 +430,7 @@ def _explorer(snap: Row, runs: List[Run], limits: Dict[str, float], out: Path) -
         {filters("tier", "Difficulty", tiers)}
         {filters("pool", "Lifecycle", pools)}
       </div>
-      <p class="fine">Track counts show verified tasks. <a class="link" href="contributors/#tracks">Contribute the first task in an open track →</a></p>
+      <p class="fine">Track counts show verified tasks. <a class="link" href="contributors/#tracks">Propose a novel algorithmic task →</a></p>
       <div class="heading"><span id="matches" role="status">{len(tasks)} tasks</span><button class="link" id="reset">Reset filters</button></div>
       <div id="empty" hidden>No matching tasks. Clear filters or <a class="link" href="docs/#contributing">propose a task</a>.</div>
       {cards}

@@ -285,6 +285,7 @@ def evaluate_attempts(
         model=model,
         harness=harness,
         reasoning_effort=reasoning_effort,
+        suite_version=str(cfg.get("suite_version") or "v0.2"),
         source="eab-eval",
     )
 
@@ -375,5 +376,6 @@ def import_harbor_job(
         model=detected_m,
         harness=detected_h,
         reasoning_effort=reasoning_effort,
+        suite_version=str(snap.get("suite_version") or "v0.2"),
         source="harbor-run",
     )

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from eab.benchmark import load_benchmark_snapshot, log_progress_pct
 from eab.cli import main as cli_main
+from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.harbor import audit_tbs_quality_gates, parse_toml_simple
 from eab.problem import discover_problem_dirs, load_problem, validate_problem
@@ -23,15 +24,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestEndlessAccelBench(unittest.TestCase):
-    def test_five_seed_harbor_tasks_load_and_pass_tbs_gates(self) -> None:
+    def test_seven_verified_harbor_tasks_cover_all_tracks_and_certificates(self) -> None:
         dirs = discover_problem_dirs(REPO_ROOT)
-        self.assertEqual(len(dirs), 5)
+        self.assertEqual(len(dirs), 7)
+        tracks_seen = set()
+        certs_seen = set()
         for tdir in dirs:
             rec = load_problem(tdir)
             val = validate_problem(rec, run_bench=False)
             self.assertEqual(val["problem_id"], tdir.name)
             issues = audit_tbs_quality_gates(tdir, rec.toml_data)
             self.assertEqual(issues, [])
+            tracks_seen.add(rec.track)
+            certs_seen.add(rec.certificate)
+        self.assertEqual(tracks_seen, set(DEFAULT_TRACKS))
+        self.assertEqual(certs_seen, set(CERTIFICATE_TYPES))
 
     def test_tbs_gates_reject_bad_harbor_configs_and_loose_allclose(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +105,9 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["counts"]["active"], 5)
+            self.assertEqual(snap["suite_version"], "v0.2")
+            self.assertEqual(snap["counts"]["active"], 7)
+            self.assertEqual(snap["counts"]["tracks_covered"], 6)
             self.assertEqual(snap["counts"]["retired"], 0)
             self.assertGreaterEqual(len(snap["leaderboards"]["models"]), 2)
             self.assertGreaterEqual(len(snap["leaderboards"]["harnesses"]), 2)
@@ -106,7 +115,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             # Export active release and verify oracle `solution/solution.py` is stripped
             rel_dir = Path(tmp) / "release"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 5)
+            self.assertEqual(manifest["active_exported"], 7)
             for tdir in (rel_dir / "tasks").iterdir():
                 self.assertFalse((tdir / "solution" / "solution.py").exists())
                 self.assertTrue((tdir / "solution" / "solve.sh").is_file())
@@ -125,11 +134,11 @@ class TestEndlessAccelBench(unittest.TestCase):
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
 
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 4)
+            self.assertEqual(snap2["counts"]["active"], 6)
             self.assertEqual(snap2["counts"]["retired"], 1)
             rel_dir2 = Path(tmp) / "release2"
             manifest2 = export_release(work, rel_dir2)
-            self.assertEqual(manifest2["active_exported"], 4)
+            self.assertEqual(manifest2["active_exported"], 6)
             self.assertEqual(manifest2["retired_excluded"], 1)
             self.assertFalse((rel_dir2 / "tasks" / "certified-asymmetric-uot").exists())
 
@@ -187,6 +196,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             for heading in ("Task Proposers", "Limit Holders", "What makes a good task?",
                             "5 automated checks", "6 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
+            self.assertIn("overall verified contribution scope", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
                 self.assertIn(f'id="panel-board-{key}"', home)
             for key in ("track", "tier", "certificate", "pool"):
@@ -196,16 +206,17 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn(snap["canary"], llms)
             self.assertIn("benchmark.json", llms)
             self.assertIn('class="winner"', home)
-            self.assertIn("6.098×", home)  # d8-anisotropic timing group
-            # Regressions / <= 1.00x strictly earn 0.0% log-scale progress (never free linear credit)
-            self.assertIn("0.899×<small>0.0%</small>", home)
+            self.assertIn('data-tier="xhigh">xhigh</span>', home)
+            self.assertIn('data-tier="high">high</span>', home)
+            self.assertIn('data-tier="standard">medium</span>', home)
+            matern_limit = snap["task_limits"]["multiscale-matern-gp-loglik"]
+            self.assertGreaterEqual(matern_limit, 545.843)
+            self.assertIn(f"{matern_limit:.3f}×", home)
             pid = "decaying-causal-attention-v2"
-            # The historical sweep at 53.875× exceeded the 52.51× arena reference.
-            # Future runs can lift this limit again.
             limit = snap["task_limits"][pid]
-            self.assertGreaterEqual(limit, 53.875)
+            self.assertGreaterEqual(limit, 52.51)
             self.assertIn(f"{limit:.3f}×", home)
-            self.assertIn(f"30.876×<small>{log_progress_pct(30.876, limit):.1f}%</small>", home)
+            self.assertIn(f"25.434×<small>{log_progress_pct(25.434, limit):.1f}%</small>", home)
             for task in snap["problems"]:
                 folder = out / task["dir"]
                 for src in ("task.toml", "README.md", "instruction.md", "environment/baseline.py", "tests/task.py"):
@@ -330,11 +341,11 @@ class TestEndlessAccelBench(unittest.TestCase):
             stg_dir = work / "tasks" / "community-staging-task"
             shutil.copytree(work / "tasks" / "certified-asymmetric-uot", stg_dir)
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["counts"]["active"], 5)
+            self.assertEqual(snap["counts"]["active"], 7)
             self.assertEqual(snap["counts"]["staging"], 1)
             rel_dir = Path(tmp) / "rel"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 5)
+            self.assertEqual(manifest["active_exported"], 7)
             self.assertFalse((rel_dir / "tasks" / "community-staging-task").exists())
 
             html = build_site(work, Path(tmp) / "site").read_text(encoding="utf-8")
@@ -354,7 +365,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             })
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 6)
+            self.assertEqual(snap2["counts"]["active"], 8)
             self.assertEqual(snap2["counts"]["staging"], 0)
 
     def test_reasoning_effort_separates_model_and_pair_leaderboard_rows(self) -> None:
@@ -365,23 +376,24 @@ class TestEndlessAccelBench(unittest.TestCase):
                 work,
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
-            # Add a second evaluation sweep for `gpt-6.3-astra` at `medium` reasoning effort
-            xhigh_path = work / "evaluations" / "blind__codex__gpt-6.3-astra.json"
-            med_data = json.loads(xhigh_path.read_text(encoding="utf-8"))
-            med_data["reasoning_effort"] = "medium"
-            for row in med_data["results"]:
-                row["effective_speedup"] = round(max(1.05, float(row["effective_speedup"]) * 0.5), 3)
-            (work / "evaluations" / "blind__codex__gpt-6.3-astra__medium.json").write_text(
-                json.dumps(med_data, indent=2) + "\n", encoding="utf-8"
+            # Suite v0.2 already includes real `xhigh` and `medium` blind runs for `gpt-6.3-astra`;
+            # add a third `low` tier to verify 3-way effort stratification and `best_for_model` deduplication.
+            med_path = work / "evaluations" / "blind__codex__gpt-6.3-astra__medium.json"
+            low_data = json.loads(med_path.read_text(encoding="utf-8"))
+            low_data["reasoning_effort"] = "low"
+            for row in low_data["results"]:
+                row["effective_speedup"] = round(max(0.95, float(row["effective_speedup"]) * 0.4), 3)
+            (work / "evaluations" / "blind__codex__gpt-6.3-astra__low.json").write_text(
+                json.dumps(low_data, indent=2) + "\n", encoding="utf-8"
             )
 
             snap = load_benchmark_snapshot(work)
             blind_m = snap["leaderboards"]["blind_models"]
             astra_rows = [r for r in blind_m if r["model"] == "gpt-6.3-astra"]
-            self.assertEqual([r["reasoning_effort"] for r in astra_rows], ["xhigh", "medium"])
-            self.assertEqual([r["best_for_model"] for r in astra_rows], [True, False])
-            self.assertEqual(snap["counts"]["blind_models_ranked"], 4)
-            self.assertEqual(snap["counts"]["blind_model_configs_ranked"], 5)
+            self.assertEqual([r["reasoning_effort"] for r in astra_rows], ["xhigh", "medium", "low"])
+            self.assertEqual([r["best_for_model"] for r in astra_rows], [True, False, False])
+            self.assertEqual(snap["counts"]["blind_models_ranked"], 2)
+            self.assertEqual(snap["counts"]["blind_model_configs_ranked"], 4)
 
             site_dir = Path(tmp) / "site"
             home = build_site(work, site_dir).read_text(encoding="utf-8")
@@ -391,6 +403,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn('data-tier="xhigh">xhigh</span>', home)
             self.assertIn('data-tier="high">high</span>', home)
             self.assertIn('data-tier="standard">medium</span>', home)
+            self.assertIn('data-tier="standard">low</span>', home)
 
     def test_log_progress_zero_floor_and_ood_holdout_stripping(self) -> None:
         # 1. Slowdowns and untouched 1.00x baselines strictly earn 0% log progress

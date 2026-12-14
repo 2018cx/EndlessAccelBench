@@ -5,31 +5,7 @@
       "action": "verify",
       "tier": "tier-3",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (1e-9 L-inf exact RoPE 2nd-order Taylor operator).",
-      "date": "2026-12-14T00:00:00Z"
-    },
-    {
-      "id": "near-coincident-sinkhorn-divergence-v2",
-      "action": "verify",
-      "tier": "tier-3",
-      "reviewer": "@jweihe",
-      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (49-digit Decimal 5e-12 relative-error oracle).",
-      "date": "2026-12-14T00:00:00Z"
-    },
-    {
-      "id": "high-dimensional-certified-ot",
-      "action": "verify",
-      "tier": "tier-3",
-      "reviewer": "@jweihe",
-      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (exact 2^-42 binary-rational tree + zero LP duality gap).",
-      "date": "2026-12-14T00:00:00Z"
-    },
-    {
-      "id": "balanced-ot-marginal-response",
-      "action": "verify",
-      "tier": "tier-2",
-      "reviewer": "@jweihe",
-      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (3e-9 marginal + 2e-8 KKT implicit tangent residual).",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (1e-9 L-inf exact RoPE 2nd-order Taylor operator).",
       "date": "2026-12-14T00:00:00Z"
     },
     {
@@ -37,8 +13,48 @@
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor seed task: passed 6/6 adversarial certificate probes (Fenchel-Rockafellar primal-dual KL gap <= 1e-11*scale).",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (Fenchel-Rockafellar primal-dual KL gap <= 1e-11*scale).",
       "date": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "biharmonic-saddle-sensitivity",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (2D clamped-plate biharmonic saddle-point KKT + implicit Jacobian residual <= 1e-10).",
+      "date": "2026-12-14T15:00:00Z"
+    },
+    {
+      "id": "minimum-cycle-mean-potentials",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (exact integer directed cycle + complementary-slackness node potentials).",
+      "date": "2026-12-14T15:00:00Z"
+    },
+    {
+      "id": "irregular-weighted-trend-filtering",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (irregular L1 trend filtering Fenchel-Rockafellar box-dual gap <= 1e-9*scale).",
+      "date": "2026-12-14T15:00:00Z"
+    },
+    {
+      "id": "prime-field-recurrence-forecast",
+      "action": "verify",
+      "tier": "tier-3",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (minimal monic prime-field recurrence annihilator + O(10^17) multi-horizon shift operator invariant).",
+      "date": "2026-12-14T15:00:00Z"
+    },
+    {
+      "id": "multiscale-matern-gp-loglik",
+      "action": "verify",
+      "tier": "tier-3",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.2): passed 6/6 adversarial certificate probes (60-digit Decimal Kalman oracle at 2e-11 relative error on multiscale micro-burst Matern-3/2 GP).",
+      "date": "2026-12-14T15:00:00Z"
     }
   ]
 }

@@ -74,7 +74,11 @@ def cmd_ls(args: argparse.Namespace) -> int:
     print(hdr)
     for r in rows:
         best = f"{r['best_known_speedup']:.2f}x"
-        holder = f"by {r['leader']['solver']}" if r.get("leader") else "baseline 1.00x"
+        holder = (
+            f"by {r['leader']['solver']}"
+            if r.get("leader")
+            else ("blind eval" if float(r.get("best_known_speedup") or 1.0) > 1.0 else "baseline 1.00x")
+        )
         print(
             f"  {r['id']:40s}  {r['status']:7s}  {r['track']:25s}  "
             f"best={best:>7s} ({holder})  [{r['certificate']}]"

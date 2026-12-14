@@ -628,7 +628,10 @@ def render_public_cases_py(task_src: str) -> str:
         "    ratio = base_ms / max(cand_ms, 1e-6)\n"
         "    print(f'[PASS] {len(inputs)} public cases verified | baseline={base_ms:.2f} ms, candidate={cand_ms:.2f} ms ({ratio:.2f}x)')\n\n\n"
         "if __name__ == '__main__':\n"
-        "    cand = sys.argv[1] if len(sys.argv) > 1 else '/app/solution.py'\n"
-        "    base = sys.argv[2] if len(sys.argv) > 2 else '/app/baseline.py'\n"
+        "    _here = Path(__file__).resolve().parent\n"
+        "    _def_cand = str(_here / 'solution.py') if (_here / 'solution.py').is_file() else '/app/solution.py'\n"
+        "    _def_base = str(_here / 'baseline.py') if (_here / 'baseline.py').is_file() else '/app/baseline.py'\n"
+        "    cand = sys.argv[1] if len(sys.argv) > 1 else _def_cand\n"
+        "    base = sys.argv[2] if len(sys.argv) > 2 else _def_base\n"
         "    run_public_check(cand, base)\n"
     )

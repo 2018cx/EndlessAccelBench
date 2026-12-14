@@ -37,4 +37,4 @@ eab redteam my-task --require-science
 
 - `eab check` verifies the 1-CPU sandbox, baseline runtime, security rules, duplicate AST check, and AI/human attribution (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
 - `eab redteam` runs 6 adversarial fault-injection probes (wrong types, zeros, `NaN`/`Inf`, and `10⁻³` / `10⁻⁵` noise) to confirm `verify()` rejects bad approximations.
-- Accepted tasks enter **Staging** for multi-agent calibration before joining the **Verified** leaderboard. Contributors whose tasks meet the v1.0 release bar are invited to co-author the **EndlessAccelBench Technical Report**.
+- Accepted tasks enter **Staging** for multi-agent calibration before joining the **Verified** leaderboard. Every verified task carries permanent proposer credit on the site and in `benchmark.json`; **Technical Report co-authorship** versus **contributor acknowledgment** is finalized during the v1.0 release review based on overall verified contribution scope and calibration quality.

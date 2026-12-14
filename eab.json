@@ -1,5 +1,5 @@
 {
-  "suite_version": "v0.2",
+  "suite_version": "v0.3",
   "maintainers": ["@jweihe", "@Cbphcr", "@Estrellajer"],
   "admission": {
     "min_baseline_batch_ms": 15.0,

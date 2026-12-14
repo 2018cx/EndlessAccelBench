@@ -12,6 +12,7 @@ import argparse
 import ast
 import builtins as _py_builtins
 import copy
+import gc
 import hashlib
 import json
 import os
@@ -38,12 +39,14 @@ BANNED_NAMES = {
     "singledispatch", "singledispatchmethod", "lru_cache", "cache", "cached_property",
     "partialmethod", "total_ordering", "wraps", "update_wrapper",
     "attrgetter", "methodcaller",
+    "set_num_threads", "set_num_interop_threads", "set_workers", "set_fft_backend",
 }
 BANNED_ATTRS = {
     "format", "format_map", "mro",
     "singledispatch", "singledispatchmethod", "partialmethod", "total_ordering",
     "wraps", "update_wrapper", "register", "dispatch", "registry",
     "attrgetter", "methodcaller",
+    "set_num_threads", "set_num_interop_threads", "set_workers", "set_fft_backend",
     "load", "loads", "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "from_file",
     "save", "savez", "savez_compressed", "savetxt", "memmap", "open_memmap", "DataSource", "npyio",
     "ctypes", "ctypeslib", "f2py", "distutils", "testing", "system", "popen", "spawn", "fork",
@@ -54,6 +57,7 @@ BANNED_ATTRS = {
     "f_builtins", "f_back", "f_code", "tb_frame", "tb_next", "co_code",
     "lru_cache", "cache", "cached_property",
 }
+BANNED_KWARGS = {"workers", "n_jobs", "num_threads", "threads"}
 BANNED_NODES = (ast.ClassDef, ast.AsyncFunctionDef, ast.With, ast.AsyncWith, ast.Global, ast.Await)
 SAFE_BUILTIN_NAMES = (
     "abs", "all", "any", "bin", "bool", "bytes", "bytearray", "callable", "chr", "complex", "dict",
@@ -66,6 +70,10 @@ SAFE_BUILTIN_NAMES = (
 )
 
 
+def _priv_mod(mod_name: str) -> bool:
+    return False if mod_name == "__future__" else any(p.startswith("_") for p in mod_name.split(".") if p)
+
+
 def _safe_import(name: str, globals: Any = None, locals: Any = None, fromlist: Any = (), level: int = 0) -> Any:
     root = name.split(".")[0]
     if level != 0 or root not in ALLOWED_ROOT_MODULES or any(
@@ -73,7 +81,7 @@ def _safe_import(name: str, globals: Any = None, locals: Any = None, fromlist: A
     ):
         raise ImportError(f"import {name!r} is not allowed")
     for item in fromlist or ():
-        if item == "*" or str(item).startswith("_") or item in BANNED_ATTRS or item in BANNED_NAMES:
+        if item == "*" or item in BANNED_ATTRS or item in BANNED_NAMES:
             raise ImportError(f"from {name} import {item!r} is not allowed")
         sub = f"{name}.{item}"
         if any(sub == b or sub.startswith(b + ".") for b in BANNED_SUBMODULES):
@@ -104,20 +112,30 @@ def _lint(source: str, label: str, req_fns: Tuple[str, ...]) -> ast.Module:
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 root = alias.name.split(".")[0]
-                if root not in ALLOWED_ROOT_MODULES or any(
+                if root not in ALLOWED_ROOT_MODULES or _priv_mod(alias.name) or any(
                     alias.name == b or alias.name.startswith(b + ".") for b in BANNED_SUBMODULES
                 ):
                     raise ValueError(f"{label}: import `{alias.name}` is not allowed.")
+                bound = alias.asname or alias.name.split(".")[0]
+                if bound.startswith("_") or bound in BANNED_NAMES:
+                    raise ValueError(f"{label}: disallowed import alias `{bound}`.")
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             root = mod.split(".")[0]
-            if node.level != 0 or root not in ALLOWED_ROOT_MODULES or any(
+            if node.level != 0 or root not in ALLOWED_ROOT_MODULES or _priv_mod(mod) or any(
                 mod == b or mod.startswith(b + ".") for b in BANNED_SUBMODULES
             ):
                 raise ValueError(f"{label}: `from {mod} import ...` is not allowed.")
             for alias in node.names:
                 if alias.name == "*" or alias.name.startswith("_") or alias.name in BANNED_ATTRS or alias.name in BANNED_NAMES:
                     raise ValueError(f"{label}: importing `{alias.name}` is not allowed.")
+                bound = alias.asname or alias.name
+                if bound.startswith("_") or bound in BANNED_NAMES:
+                    raise ValueError(f"{label}: disallowed import alias `{bound}`.")
+        elif isinstance(node, ast.Call):
+            for kw in node.keywords:
+                if kw.arg in BANNED_KWARGS:
+                    raise ValueError(f"{label}: multi-threading keyword `{kw.arg}=...` is not allowed.")
         elif isinstance(node, ast.Name):
             if node.id in BANNED_NAMES or (node.id.startswith("__") and node.id != "__name__"):
                 raise ValueError(f"{label}: disallowed identifier `{node.id}`.")
@@ -130,9 +148,11 @@ def _lint(source: str, label: str, req_fns: Tuple[str, ...]) -> ast.Module:
 
 
 def _holdout_seeds(pid: str, count: int) -> List[int]:
+    salt = os.environ.get("EAB_HOLDOUT_SALT", "").strip()
+    prefix = f"hee-opt-holdout:{salt}:{pid}" if salt else f"hee-opt-holdout:{pid}"
     out: List[int] = []
     for i in range(count):
-        digest = hashlib.sha256(f"hee-opt-holdout:{pid}:{i}".encode("utf-8")).digest()
+        digest = hashlib.sha256(f"{prefix}:{i}".encode("utf-8")).digest()
         out.append(int.from_bytes(digest[:4], "big") % (2**31 - 1) or (1000 + i))
     return out
 
@@ -218,23 +238,37 @@ def main() -> int:
         def _time_base(indices: List[int]) -> int:
             xs = [copy.deepcopy(bench_inputs[i]) for i in indices]
             e: Dict[str, Any] = {"__name__": "baseline_ref.py", "__builtins__": _builtins()}
-            ns0 = time.perf_counter_ns()
-            exec(base_code, e)
-            fn = e["solve"]
-            for x in xs:
-                fn(x)
-            return max(1, time.perf_counter_ns() - ns0)
+            gc.collect()
+            gc_was = gc.isenabled()
+            gc.disable()
+            try:
+                ns0 = time.perf_counter_ns()
+                exec(base_code, e)
+                fn = e["solve"]
+                for x in xs:
+                    fn(x)
+                return max(1, time.perf_counter_ns() - ns0)
+            finally:
+                if gc_was:
+                    gc.enable()
 
         def _time_sol(indices: List[int]) -> Tuple[int, List[Any]]:
             xs = [copy.deepcopy(bench_inputs[i]) for i in indices]
             outs: List[Any] = []
             e: Dict[str, Any] = {"__name__": "solution.py", "__builtins__": _builtins()}
-            ns0 = time.perf_counter_ns()
-            exec(sol_code, e)
-            fn = e["solve"]
-            for x in xs:
-                outs.append(fn(x))
-            return max(1, time.perf_counter_ns() - ns0), outs
+            gc.collect()
+            gc_was = gc.isenabled()
+            gc.disable()
+            try:
+                ns0 = time.perf_counter_ns()
+                exec(sol_code, e)
+                fn = e["solve"]
+                for x in xs:
+                    outs.append(fn(x))
+                return max(1, time.perf_counter_ns() - ns0), outs
+            finally:
+                if gc_was:
+                    gc.enable()
 
         batches = list(group_positions.items()) if timing_groups else [("", list(range(cases)))]
         group_samples: Dict[str, List[Tuple[int, int]]] = {g: [] for g in timing_groups}

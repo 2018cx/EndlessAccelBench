@@ -1,0 +1,29 @@
+name: Certificate Loophole or Saturation Challenge
+description: Report a mathematical certificate bypass, baseline defect, textbook one-liner shortcut, or task saturation evidence.
+title: "[Task Challenge] "
+labels: ["challenge"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Affected Task ID
+      placeholder: e.g. biharmonic-saddle-sensitivity
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Challenge Category
+      options:
+        - Mathematical certificate loophole (inaccurate or trivial output passes verify)
+        - Baseline defect (unvectorized loop or textbook one-liner shortcut)
+        - Task saturation (approaching physical BLAS/hardware floor across >=3 model families)
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical Evidence & Reproduction
+      description: Provide minimal reproduction code or quantitative timing/residual evidence.
+    validations:
+      required: true

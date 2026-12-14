@@ -23,9 +23,9 @@ ABS_TOL = 1e-12
 REL_TOL = 1e-11
 
 
-def generate(seed):
+def _make_instance(seed, n, m, eps_lo, eps_hi):
     rng = np.random.default_rng(seed)
-    n, m, dims, clusters = 128, 144, 4, 8
+    dims, clusters = 4, 8
     a_ids = np.arange(n) % clusters
     b_ids = np.arange(m) % clusters
     rng.shuffle(a_ids)
@@ -39,8 +39,14 @@ def generate(seed):
     b = rng.lognormal(0.0, 0.8, m) * rng.lognormal(0.0, 0.9, clusters)[b_ids]
     a /= a.sum()
     b *= rng.uniform(0.63, 1.37) / b.sum()
-    return {"C": c, "a": a, "b": b, "eps": rng.uniform(0.0117, 0.02115),
+    return {"C": c, "a": a, "b": b, "eps": rng.uniform(eps_lo, eps_hi),
             "rho_a": rng.uniform(3.75, 8.0), "rho_b": rng.uniform(7.2, 12.0)}
+
+
+def generate(seed):
+    return _make_instance(seed, 128, 144, 0.0117, 0.02115)
+
+
 
 
 def kl_from_logs(logp, logq):

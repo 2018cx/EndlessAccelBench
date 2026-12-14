@@ -5,10 +5,10 @@ EndlessAccelBench evaluates **Models** and **Agent Harnesses** on certified sing
 ## 1. Proposing a New Task (`tasks/<task-id>/`)
 
 1. Scaffold with `eab new <task-id> --track <track> --certificate <certificate> --proposer @<github_handle>`.
-2. Supply a clean, idiomatic, vectorized `1.00×` initial reference in `environment/baseline.py` (`def solve(inp): ...`) and copy it identically to `tests/baseline_ref.py`. Batch runtime on `CASES` public instances must fall between **`25 ms` and `10,000 ms`**.
-3. Implement `generate(seed)` (or `TIMING_GROUPS` + `generate_group(seed, group, index)`) and a strict **mathematical certificate** `verify(inp, out, ref_out) -> bool` in `tests/task.py`, then regenerate `environment/public_cases.py` or keep its public-only generator synchronized. Never use loose default `np.allclose(out, ref_out)`.
+2. Supply a clean, idiomatic, vectorized `1.00×` initial reference in `environment/baseline.py` (`def solve(inp): ...`). Batch runtime on `CASES` public instances must fall between **`15 ms` and `10,000 ms`**.
+3. Implement `generate(seed)` AND an out-of-distribution hidden holdout generator `generate_holdout(seed)` (or `TIMING_GROUPS` + `generate_group` / `generate_holdout_group`), plus a strict **mathematical certificate** `verify(inp, out, ref_out) -> bool` in `tests/task.py`. Never use loose default `np.allclose(out, ref_out)`.
 4. Fill in `task.toml` (including truthful `harness`, `model`, `reasoning_effort`, or `agent = "human"`), `instruction.md` (with canary headers and zero holdout leakage), and `README.md` (all three TBS sections: `## Problem Background`, `## Mathematical Certificate`, `## Baseline & Algorithmic Headroom`).
-5. Verify locally with `eab check <task-id> --require-science`.
+5. Synchronize derived lock files and verify locally with `eab sync <task-id>`, `eab check <task-id> --require-science`, and `eab redteam <task-id> --require-science` (must pass all **8/8** adversarial certificate probes).
 
 ## 2. Submitting a Faster Solution (`tasks/<task-id>/solution/solution.py`)
 

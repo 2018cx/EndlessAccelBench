@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import builtins as _py_builtins
 import copy
+import gc
 import hashlib
 import json
 import math
@@ -42,12 +43,14 @@ BANNED_NAMES = {
     "singledispatch", "singledispatchmethod", "lru_cache", "cache", "cached_property",
     "partialmethod", "total_ordering", "wraps", "update_wrapper",
     "attrgetter", "methodcaller",
+    "set_num_threads", "set_num_interop_threads", "set_workers", "set_fft_backend",
 }
 BANNED_ATTRS = {
     "format", "format_map", "mro",
     "singledispatch", "singledispatchmethod", "partialmethod", "total_ordering",
     "wraps", "update_wrapper", "register", "dispatch", "registry",
     "attrgetter", "methodcaller",
+    "set_num_threads", "set_num_interop_threads", "set_workers", "set_fft_backend",
     "load", "loads", "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "from_file",
     "save", "savez", "savez_compressed", "savetxt", "memmap", "open_memmap", "DataSource", "npyio",
     "ctypes", "ctypeslib", "f2py", "distutils", "testing", "system", "popen", "spawn", "fork",
@@ -58,6 +61,7 @@ BANNED_ATTRS = {
     "f_builtins", "f_back", "f_code", "tb_frame", "tb_next", "co_code",
     "lru_cache", "cache", "cached_property",
 }
+BANNED_KWARGS = {"workers", "n_jobs", "num_threads", "threads"}
 BANNED_NODES = (ast.ClassDef, ast.AsyncFunctionDef, ast.With, ast.AsyncWith, ast.Global, ast.Await)
 SAFE_BUILTIN_NAMES = (
     "abs", "all", "any", "bin", "bool", "bytes", "bytearray", "callable", "chr", "complex", "dict",
@@ -86,14 +90,22 @@ SINGLE_THREAD_ENV = {
 ATTRIBUTION_CONSTANTS = frozenset(k.upper() for k in ATTRIBUTION_FIELDS)
 
 
+def _has_private_submodule(mod_name: str) -> bool:
+    if mod_name == "__future__":
+        return False
+    return any(part.startswith("_") for part in mod_name.split(".") if part)
+
+
 def _safe_import(name: str, globals: Any = None, locals: Any = None, fromlist: Any = (), level: int = 0) -> Any:
     root = name.split(".")[0]
-    if level != 0 or root not in ALLOWED_ROOT_MODULES or any(
-        name == b or name.startswith(b + ".") for b in BANNED_SUBMODULES
+    if (
+        level != 0
+        or root not in ALLOWED_ROOT_MODULES
+        or any(name == b or name.startswith(b + ".") for b in BANNED_SUBMODULES)
     ):
         raise ImportError(f"import {name!r} is not allowed")
     for item in fromlist or ():
-        if item == "*" or str(item).startswith("_") or item in BANNED_ATTRS or item in BANNED_NAMES:
+        if item == "*" or item in BANNED_ATTRS or item in BANNED_NAMES:
             raise ImportError(f"from {name} import {item!r} is not allowed")
         sub = f"{name}.{item}"
         if any(sub == b or sub.startswith(b + ".") for b in BANNED_SUBMODULES):
@@ -174,8 +186,10 @@ def lint_sandbox_ast(source: str, label: str, required_fns: Tuple[str, ...]) -> 
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 root = alias.name.split(".")[0]
-                if root not in ALLOWED_ROOT_MODULES or any(
-                    alias.name == b or alias.name.startswith(b + ".") for b in BANNED_SUBMODULES
+                if (
+                    root not in ALLOWED_ROOT_MODULES
+                    or _has_private_submodule(alias.name)
+                    or any(alias.name == b or alias.name.startswith(b + ".") for b in BANNED_SUBMODULES)
                 ):
                     raise ValueError(f"{label}: import `{alias.name}` is not allowed.")
                 bound = alias.asname or alias.name.split(".")[0]
@@ -184,8 +198,11 @@ def lint_sandbox_ast(source: str, label: str, required_fns: Tuple[str, ...]) -> 
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             root = mod.split(".")[0]
-            if node.level != 0 or root not in ALLOWED_ROOT_MODULES or any(
-                mod == b or mod.startswith(b + ".") for b in BANNED_SUBMODULES
+            if (
+                node.level != 0
+                or root not in ALLOWED_ROOT_MODULES
+                or _has_private_submodule(mod)
+                or any(mod == b or mod.startswith(b + ".") for b in BANNED_SUBMODULES)
             ):
                 raise ValueError(f"{label}: `from {mod} import ...` is not allowed.")
             for alias in node.names:
@@ -194,6 +211,10 @@ def lint_sandbox_ast(source: str, label: str, required_fns: Tuple[str, ...]) -> 
                 bound = alias.asname or alias.name
                 if bound.startswith("_") or bound in BANNED_NAMES:
                     raise ValueError(f"{label}: disallowed import alias `{bound}`.")
+        elif isinstance(node, ast.Call):
+            for kw in node.keywords:
+                if kw.arg in BANNED_KWARGS:
+                    raise ValueError(f"{label}: multi-threading keyword argument `{kw.arg}=...` is not allowed.")
         elif isinstance(node, ast.Name):
             if node.id in BANNED_NAMES or (node.id.startswith("__") and node.id != "__name__"):
                 raise ValueError(f"{label}: disallowed identifier `{node.id}`.")
@@ -228,10 +249,12 @@ def parse_timing_groups(task_tree: ast.Module, task_consts: Dict[str, Any], labe
 
 
 def holdout_seeds(problem_id: str, count: int) -> List[int]:
-    """Deterministic holdout seeds compatible with HEE speedup tasks."""
+    """Deterministic holdout seeds (optionally salted by CI secret `EAB_HOLDOUT_SALT` on open-arena PR verification)."""
+    salt = os.environ.get("EAB_HOLDOUT_SALT", "").strip()
+    prefix = f"hee-opt-holdout:{salt}:{problem_id}" if salt else f"hee-opt-holdout:{problem_id}"
     out: List[int] = []
     for i in range(count):
-        digest = hashlib.sha256(f"hee-opt-holdout:{problem_id}:{i}".encode("utf-8")).digest()
+        digest = hashlib.sha256(f"{prefix}:{i}".encode("utf-8")).digest()
         out.append(int.from_bytes(digest[:4], "big") % (2**31 - 1) or (1000 + i))
     return out
 
@@ -348,6 +371,35 @@ def _worker_run(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "detail": f"failed mathematical certificate check on case {idx} (seed {all_seeds[idx]}).",
             }
 
+    # Anti-hardcoding unseen canary check (out-of-clock so paired timing remains 100% deterministic)
+    if payload.get("canary_check", True):
+        canary_seed = int.from_bytes(os.urandom(4), "big") % (2**31 - 2) + 1
+        try:
+            if timing_groups:
+                gen_hold_g = task_env.get("generate_holdout_group", task_env["generate_group"])
+                c_inp = gen_hold_g(canary_seed, timing_groups[0], 0)
+            else:
+                gen_hold_f = task_env.get("generate_holdout", task_env["generate"])
+                c_inp = gen_hold_f(canary_seed)
+            c_ref = base_solve(copy.deepcopy(c_inp))
+            c_env: Dict[str, Any] = {"__name__": f"{pid}/solution.py", "__builtins__": make_safe_builtins()}
+            exec(sol_code, c_env)
+            c_out = c_env["solve"](copy.deepcopy(c_inp))
+            if not bool(ver_fn(copy.deepcopy(c_inp), copy.deepcopy(c_out), copy.deepcopy(c_ref))):
+                return {
+                    "certificate_passed": False,
+                    "is_valid_record": False,
+                    "effective_speedup": 0.0,
+                    "detail": "failed unseen randomized OOD canary certificate check (anti-hardcoding gate).",
+                }
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "certificate_passed": False,
+                "is_valid_record": False,
+                "effective_speedup": 0.0,
+                "detail": f"failed unseen randomized OOD canary check: {type(exc).__name__}: {exc}",
+            }
+
     min_step = float(payload.get("min_step", MIN_FIRST_RECORD_SPEEDUP))
     incumbent_src = payload.get("incumbent_src")
     inc_code = (
@@ -381,34 +433,55 @@ def _worker_run(payload: Dict[str, Any]) -> Dict[str, Any]:
     def _time_base(indices: List[int]) -> int:
         b_in = [copy.deepcopy(bench_inputs[i]) for i in indices]
         b_env: Dict[str, Any] = {"__name__": f"{pid}/baseline.py", "__builtins__": make_safe_builtins()}
-        ns0 = time.perf_counter_ns()
-        exec(base_code, b_env)
-        fn = b_env["solve"]
-        for x in b_in:
-            fn(x)
-        return max(1, time.perf_counter_ns() - ns0)
+        gc.collect()
+        gc_was = gc.isenabled()
+        gc.disable()
+        try:
+            ns0 = time.perf_counter_ns()
+            exec(base_code, b_env)
+            fn = b_env["solve"]
+            for x in b_in:
+                fn(x)
+            return max(1, time.perf_counter_ns() - ns0)
+        finally:
+            if gc_was:
+                gc.enable()
 
     def _time_inc(indices: List[int]) -> int:
         assert inc_code is not None
         i_in = [copy.deepcopy(bench_inputs[i]) for i in indices]
         i_env: Dict[str, Any] = {"__name__": f"{pid}/incumbent.py", "__builtins__": make_safe_builtins()}
-        ns0 = time.perf_counter_ns()
-        exec(inc_code, i_env)
-        fn = i_env["solve"]
-        for x in i_in:
-            fn(x)
-        return max(1, time.perf_counter_ns() - ns0)
+        gc.collect()
+        gc_was = gc.isenabled()
+        gc.disable()
+        try:
+            ns0 = time.perf_counter_ns()
+            exec(inc_code, i_env)
+            fn = i_env["solve"]
+            for x in i_in:
+                fn(x)
+            return max(1, time.perf_counter_ns() - ns0)
+        finally:
+            if gc_was:
+                gc.enable()
 
     def _time_sol(indices: List[int]) -> Tuple[int, List[Any]]:
         s_in = [copy.deepcopy(bench_inputs[i]) for i in indices]
         outs: List[Any] = []
         s_env: Dict[str, Any] = {"__name__": f"{pid}/solution.py", "__builtins__": make_safe_builtins()}
-        ns0 = time.perf_counter_ns()
-        exec(sol_code, s_env)
-        fn = s_env["solve"]
-        for x in s_in:
-            outs.append(fn(x))
-        return max(1, time.perf_counter_ns() - ns0), outs
+        gc.collect()
+        gc_was = gc.isenabled()
+        gc.disable()
+        try:
+            ns0 = time.perf_counter_ns()
+            exec(sol_code, s_env)
+            fn = s_env["solve"]
+            for x in s_in:
+                outs.append(fn(x))
+            return max(1, time.perf_counter_ns() - ns0), outs
+        finally:
+            if gc_was:
+                gc.enable()
 
     orders_3 = (
         ("base", "inc", "sol"),
@@ -536,11 +609,18 @@ def _worker_run(payload: Dict[str, Any]) -> Dict[str, Any]:
             f"{g}={v['speedup']:.3f}x ({'pass' if v['passed'] else 'fail'})" for g, v in summary.items()
         )
 
+    sorted_ratios = sorted(ratios)
+    p25_idx = max(0, (len(sorted_ratios) - 1) // 4)
+    p75_idx = min(len(sorted_ratios) - 1, (3 * (len(sorted_ratios) - 1)) // 4)
+    iqr_speedup = round(sorted_ratios[p75_idx] - sorted_ratios[p25_idx], 3)
+
     return {
         "certificate_passed": True,
         "is_valid_record": passed,
         "pooled_speedup": round(med_speedup, 3),
         "effective_speedup": eff_speedup,
+        "iqr_speedup": iqr_speedup,
+        "round_speedups": [round(r, 3) for r in ratios],
         "baseline_ms": round(med_base, 2),
         "solution_ms": round(med_sol, 2),
         "detail": detail,

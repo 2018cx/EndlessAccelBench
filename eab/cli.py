@@ -9,7 +9,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 from eab import CANARY, PROJECT_TITLE, __version__
-from eab.benchmark import load_benchmark_snapshot, now_iso
+from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, now_iso
 from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, DIFFICULTY_TIERS, is_maintainer, load_config
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.redteam import redteam_problem
@@ -20,6 +20,7 @@ from eab.harbor import (
     render_public_cases_py,
     render_solve_sh,
     render_test_sh,
+    sync_task_harbor_files,
 )
 from eab.problem import (
     ORACLE_SOLUTION_REL,
@@ -131,8 +132,24 @@ def cmd_check(args: argparse.Namespace) -> int:
             failures += 1
             print(f"[FAIL] {pid}: {exc}", file=sys.stderr)
 
+    if not args.tasks:
+        suite_issues = audit_suite_integrity(root)
+        for iss in suite_issues:
+            failures += 1
+            print(f"[FAIL] suite integrity: {iss}", file=sys.stderr)
+
     print(f"Checked {len(dirs)} Harbor task(s) and {sol_checked} oracle solution(s): {failures} failure(s).")
     return 1 if failures else 0
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    root = _find_repo_root()
+    dirs = [_resolve_task_dir(root, tid) for tid in args.tasks] if args.tasks else discover_problem_dirs(root)
+    for tdir in dirs:
+        sync_task_harbor_files(tdir)
+        print(f"[SYNC] {tdir.name}")
+    print(f"Synchronized {len(dirs)} Harbor task(s).")
+    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -280,7 +297,7 @@ def cmd_new(args: argparse.Namespace) -> int:
 
     print(f"Created Harbor task scaffold at tasks/{pid}/")
     print(f"Edit task.toml, instruction.md, README.md, environment/baseline.py, and tests/task.py, then run:")
-    print(f"  cp tasks/{pid}/environment/baseline.py tasks/{pid}/tests/baseline_ref.py && eab check {pid}")
+    print(f"  eab sync {pid} && eab check {pid} --require-science && eab redteam {pid} --require-science")
     return 0
 
 
@@ -361,7 +378,7 @@ def cmd_scores(args: argparse.Namespace) -> int:
     for idx, s in enumerate(boards["solvers"], start=1):
         print(
             f"  {idx:2d}. {s['solver']:20s}  limits_held={s['limits_held']}  "
-            f"proximity={s['limit_proximity_pct']:5.1f}%  geomean={s['geomean_speedup']:6.2f}x  peak={s['peak_speedup']:6.2f}x"
+            f"submitted={s['tasks_accelerated']}  submitted_geomean={s['attempted_geomean_speedup']:6.2f}x  peak={s['peak_speedup']:6.2f}x"
         )
     return 0
 
@@ -593,6 +610,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--require-science", action="store_true", help="Fail if numpy/scipy are missing")
     p_chk.add_argument("--verify-solutions", action="store_true", help="Also re-time every solution/solution.py")
     p_chk.set_defaults(func=cmd_check)
+
+    p_syn = sub.add_parser("sync", help="Synchronize derived Harbor lock files (baseline_ref.py, public_cases.py, evaluate.py)")
+    p_syn.add_argument("tasks", nargs="*", help="Optional task IDs (defaults to all tasks)")
+    p_syn.set_defaults(func=cmd_sync)
 
     p_run = sub.add_parser("run", help="Benchmark a candidate solution.py against a task's locked baseline")
     p_run.add_argument("task_id", help="Task ID under tasks/")

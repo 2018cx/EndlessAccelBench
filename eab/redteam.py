@@ -229,6 +229,74 @@ def _worker_redteam(payload: Dict[str, Any]) -> Dict[str, Any]:
     else:
         probes_passed.append("medium_perturbation_1e5")
 
+    # Probe 7: Per-field partial corruption (catches unchecked dead keys/elements in multi-output dicts/tuples!)
+    unchecked_fields: List[str] = []
+    if isinstance(ref0, dict) and len(ref0) >= 2:
+        for key in ref0:
+            partial = copy.deepcopy(ref0)
+            mv, ch_k = _mutate_structure(partial[key], "noise", eps=1e-2)
+            if ch_k:
+                partial[key] = mv
+                if _safe_call_verify(ver_fn, inp0, partial, ref0):
+                    unchecked_fields.append(str(key))
+    elif isinstance(ref0, (tuple, list)) and len(ref0) >= 2:
+        for idx_f in range(len(ref0)):
+            partial_l = list(copy.deepcopy(ref0))
+            mv, ch_k = _mutate_structure(partial_l[idx_f], "noise", eps=1e-2)
+            if ch_k:
+                partial_l[idx_f] = mv
+                cand_p = tuple(partial_l) if isinstance(ref0, tuple) else partial_l
+                if _safe_call_verify(ver_fn, inp0, cand_p, ref0):
+                    unchecked_fields.append(f"[{idx_f}]")
+    if unchecked_fields:
+        failures.append(
+            f"per_field_sensitivity: verify() ignored 1e-2 corruption in individual output field(s): {', '.join(unchecked_fields)}."
+        )
+    else:
+        probes_passed.append("per_field_sensitivity")
+
+    # Probe 8: Generator seed determinism & OOD holdout distinctness
+    import numpy as np
+
+    def _struct_eq(a: Any, b: Any) -> bool:
+        if type(a) is not type(b):
+            return False
+        if isinstance(a, np.ndarray):
+            return a.shape == b.shape and a.dtype == b.dtype and bool(np.array_equal(a, b, equal_nan=True))
+        if isinstance(a, dict):
+            return set(a.keys()) == set(b.keys()) and all(_struct_eq(a[k], b[k]) for k in a)
+        if isinstance(a, (list, tuple)):
+            return len(a) == len(b) and all(_struct_eq(x, y) for x, y in zip(a, b))
+        return bool(a == b)
+
+    det_ok = True
+    ood_ok = True
+    if groups:
+        g0 = groups[0]
+        p_a = task_env["generate_group"](101, g0, 0)
+        p_b = task_env["generate_group"](101, g0, 0)
+        det_ok = _struct_eq(p_a, p_b)
+        if "generate_holdout_group" in task_env:
+            h_a = task_env["generate_holdout_group"](101, g0, 0)
+            h_b = task_env["generate_holdout_group"](101, g0, 0)
+            det_ok = det_ok and _struct_eq(h_a, h_b)
+            ood_ok = not _struct_eq(p_a, h_a)
+    else:
+        p_a = task_env["generate"](101)
+        p_b = task_env["generate"](101)
+        det_ok = _struct_eq(p_a, p_b)
+        if "generate_holdout" in task_env:
+            h_a = task_env["generate_holdout"](101)
+            h_b = task_env["generate_holdout"](101)
+            det_ok = det_ok and _struct_eq(h_a, h_b)
+            ood_ok = not _struct_eq(p_a, h_a)
+    if not det_ok:
+        failures.append("generator_determinism_and_ood: generate() / generate_holdout() is non-deterministic for the same seed.")
+    elif not ood_ok:
+        failures.append("generator_determinism_and_ood: generate_holdout(seed) returned identical output to generate(seed); vary scale or conditioning.")
+    else:
+        probes_passed.append("generator_determinism_and_ood")
+
     return {
         "ok": len(failures) == 0,
         "probes_passed": probes_passed,

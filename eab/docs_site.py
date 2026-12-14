@@ -115,9 +115,11 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
         "Rejects NaN and infinity.",
         "Rejects 10⁻³ noisy approximations.",
         "Rejects 10⁻⁵ noisy approximations.",
+        "Rejects single-field 10⁻² corruption on multi-output returns.",
+        "Verifies seed determinism and distinct OOD holdout scaling.",
     ]
     checks = command(
-        "cp tasks/my-task/environment/baseline.py tasks/my-task/tests/baseline_ref.py\n"
+        "eab sync my-task\n"
         "eab check my-task --require-science\n"
         "eab redteam my-task --require-science"
     )
@@ -149,7 +151,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     </section>
     <section class="section"><h2>Automated PR checks</h2>
       <div class="duo rubric"><div><h3>5 automated checks</h3><ol>{"".join(f"<li>{s}</li>" for s in gates)}</ol></div>
-      <div><h3>6 red-team probes</h3><ol>{"".join(f"<li>{s}</li>" for s in probes)}</ol></div></div>
+      <div><h3>8 red-team probes</h3><ol>{"".join(f"<li>{s}</li>" for s in probes)}</ol></div></div>
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
       <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.

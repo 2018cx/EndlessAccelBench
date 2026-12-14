@@ -27,14 +27,15 @@ Running `eab new` generates the Harbor container scaffold (`Dockerfile`, `solve.
 
 ## 3. Local checks & credit
 
-Before opening a Pull Request, run both local checks:
+Before opening a Pull Request, synchronize derived lock files and run both local checks:
 
 ```bash
-cp tasks/my-task/environment/baseline.py tasks/my-task/tests/baseline_ref.py
+eab sync my-task
 eab check my-task --require-science
 eab redteam my-task --require-science
 ```
 
-- `eab check` verifies the 1-CPU sandbox, baseline runtime, security rules, duplicate AST check, and AI/human attribution (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
-- `eab redteam` runs 6 adversarial fault-injection probes (wrong types, zeros, `NaN`/`Inf`, and `10⁻³` / `10⁻⁵` noise) to confirm `verify()` rejects bad approximations.
+- `eab sync` synchronizes `tests/baseline_ref.py`, `environment/public_cases.py` (with `generate_holdout*` stripped), and the tamper-proof container verifier `tests/evaluate.py`.
+- `eab check` verifies the 1-CPU sandbox (blocking multi-threading `workers=`, private submodule imports, and loose `allclose`), mandatory OOD `generate_holdout`, baseline runtime, security rules, duplicate AST check, and AI/human attribution (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
+- `eab redteam` runs **8 adversarial fault-injection probes** (wrong types, zeros/constants, `NaN`/`Inf`, `10⁻³` and `10⁻⁵` noise, single-field `10⁻²` corruption across multi-output returns, and seed determinism / OOD distinctness) to confirm `verify()` rejects bad approximations and dead output fields.
 - Accepted tasks enter **Staging** for multi-agent calibration before joining the **Verified** leaderboard. Every verified task carries permanent proposer credit on the site and in `benchmark.json`; **Technical Report co-authorship** versus **contributor acknowledgment** is finalized during the v1.0 release review based on overall verified contribution scope and calibration quality.

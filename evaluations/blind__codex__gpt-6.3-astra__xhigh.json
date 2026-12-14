@@ -1,9 +1,9 @@
 {
   "benchmark": "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems",
-  "suite_version": "v0.2",
+  "suite_version": "v0.3",
   "eab_version": "0.1.0",
   "source": "eab-eval",
-  "evaluated_at": "2026-12-14T15:51:22Z",
+  "evaluated_at": "2026-12-14T18:07:54Z",
   "environment": {
     "system": "darwin",
     "arch": "arm64",
@@ -16,15 +16,15 @@
   "harness": "codex",
   "reasoning_effort": "xhigh",
   "summary": {
-    "active_problems": 7,
-    "certificate_passed": 7,
+    "active_problems": 10,
+    "certificate_passed": 10,
     "valid_rate": 1.0,
-    "geomean_speedup": 81.041,
-    "valid_geomean_speedup": 81.041,
-    "peak_speedup": 545.843,
-    "log_progress_pct": 95.2,
-    "limit_proximity_pct": 95.2,
-    "new_limits_set": 5
+    "geomean_speedup": 154.502,
+    "valid_geomean_speedup": 154.502,
+    "peak_speedup": 2510.662,
+    "log_progress_pct": 98.6,
+    "limit_proximity_pct": 98.6,
+    "new_limits_set": 9
   },
   "results": [
     {
@@ -32,98 +32,222 @@
       "track": "linear-algebra-pde",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 154.389,
-      "pooled_speedup": 154.389,
-      "baseline_ms": 255.09,
-      "solution_ms": 1.65,
+      "effective_speedup": 76.219,
+      "pooled_speedup": 76.219,
+      "iqr_speedup": 61.323,
+      "round_speedups": [
+        120.27,
+        76.219,
+        58.947,
+        131.434,
+        49.525
+      ],
+      "baseline_ms": 807.76,
+      "solution_ms": 10.79,
       "best_known_speedup": 1.0,
       "pct_of_best_known": 100.0,
       "new_best_known": true,
-      "detail": "speedup median 154.39x (255.1 ms -> 1.6 ms)"
+      "detail": "speedup median 76.22x (807.8 ms -> 10.8 ms)"
+    },
+    {
+      "id": "capacitated-hub-assignment-potentials",
+      "track": "graph-combinatorial",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 411.36,
+      "pooled_speedup": 411.36,
+      "iqr_speedup": 41.009,
+      "round_speedups": [
+        402.153,
+        443.162,
+        411.36,
+        371.463,
+        467.701
+      ],
+      "baseline_ms": 6689.61,
+      "solution_ms": 15.87,
+      "best_known_speedup": 1.0,
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup median 411.36x (6689.6 ms -> 15.9 ms)"
     },
     {
       "id": "certified-asymmetric-uot",
       "track": "convex-optimal-transport",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 11.763,
-      "pooled_speedup": 11.763,
-      "baseline_ms": 38.39,
-      "solution_ms": 3.26,
+      "effective_speedup": 30.463,
+      "pooled_speedup": 30.463,
+      "iqr_speedup": 3.109,
+      "round_speedups": [
+        29.442,
+        29.537,
+        29.872,
+        34.39,
+        32.646,
+        35.606,
+        30.463
+      ],
+      "baseline_ms": 760.7,
+      "solution_ms": 24.59,
       "best_known_speedup": 18.365,
-      "pct_of_best_known": 84.7,
-      "new_best_known": false,
-      "detail": "speedup median 11.76x (38.4 ms -> 3.3 ms)"
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup median 30.46x (760.7 ms -> 24.6 ms)"
+    },
+    {
+      "id": "confluent-loewner-kernel-matvec",
+      "track": "sequence-matrix-kernels",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 2510.662,
+      "pooled_speedup": 2510.662,
+      "iqr_speedup": 1837.704,
+      "round_speedups": [
+        2510.662,
+        1351.605,
+        4042.674,
+        4579.354,
+        2204.97
+      ],
+      "baseline_ms": 3043.81,
+      "solution_ms": 1.13,
+      "best_known_speedup": 1.0,
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup median 2510.66x (3043.8 ms -> 1.1 ms)"
     },
     {
       "id": "decaying-causal-attention-v2",
       "track": "sequence-matrix-kernels",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 25.434,
-      "pooled_speedup": 25.434,
-      "baseline_ms": 218.9,
-      "solution_ms": 8.62,
+      "effective_speedup": 30.305,
+      "pooled_speedup": 30.305,
+      "iqr_speedup": 1.699,
+      "round_speedups": [
+        28.835,
+        30.305,
+        40.232,
+        30.533,
+        26.275
+      ],
+      "baseline_ms": 1243.55,
+      "solution_ms": 43.22,
       "best_known_speedup": 52.51,
-      "pct_of_best_known": 81.7,
+      "pct_of_best_known": 86.1,
       "new_best_known": false,
-      "detail": "speedup median 25.43x (218.9 ms -> 8.6 ms)"
+      "detail": "speedup median 30.30x (1243.6 ms -> 43.2 ms)"
+    },
+    {
+      "id": "factor-portfolio-kkt-sensitivity",
+      "track": "convex-optimal-transport",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 1058.242,
+      "pooled_speedup": 1058.242,
+      "iqr_speedup": 235.451,
+      "round_speedups": [
+        1195.557,
+        1072.621,
+        837.17,
+        1058.242,
+        691.883
+      ],
+      "baseline_ms": 4339.1,
+      "solution_ms": 4.1,
+      "best_known_speedup": 1.0,
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup median 1058.24x (4339.1 ms -> 4.1 ms)"
     },
     {
       "id": "irregular-weighted-trend-filtering",
       "track": "signal-statistics",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 245.488,
-      "pooled_speedup": 245.488,
-      "baseline_ms": 1016.61,
-      "solution_ms": 4.14,
+      "effective_speedup": 188.45,
+      "pooled_speedup": 188.45,
+      "iqr_speedup": 34.924,
+      "round_speedups": [
+        232.874,
+        188.45,
+        183.317,
+        155.877,
+        218.24
+      ],
+      "baseline_ms": 2665.8,
+      "solution_ms": 13.88,
       "best_known_speedup": 1.0,
       "pct_of_best_known": 100.0,
       "new_best_known": true,
-      "detail": "speedup median 245.49x (1016.6 ms -> 4.1 ms)"
+      "detail": "speedup median 188.45x (2665.8 ms -> 13.9 ms)"
     },
     {
       "id": "minimum-cycle-mean-potentials",
       "track": "graph-combinatorial",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 40.295,
-      "pooled_speedup": 40.295,
-      "baseline_ms": 84.95,
-      "solution_ms": 2.15,
+      "effective_speedup": 26.42,
+      "pooled_speedup": 26.42,
+      "iqr_speedup": 4.181,
+      "round_speedups": [
+        29.5,
+        25.319,
+        26.42,
+        36.384,
+        24.382
+      ],
+      "baseline_ms": 284.87,
+      "solution_ms": 10.48,
       "best_known_speedup": 1.0,
       "pct_of_best_known": 100.0,
       "new_best_known": true,
-      "detail": "speedup median 40.30x (84.9 ms -> 2.2 ms)"
+      "detail": "speedup median 26.42x (284.9 ms -> 10.5 ms)"
     },
     {
       "id": "multiscale-matern-gp-loglik",
       "track": "signal-statistics",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 545.843,
-      "pooled_speedup": 545.843,
-      "baseline_ms": 197.09,
-      "solution_ms": 0.36,
+      "effective_speedup": 334.366,
+      "pooled_speedup": 334.366,
+      "iqr_speedup": 53.309,
+      "round_speedups": [
+        387.434,
+        334.366,
+        325.994,
+        334.125,
+        465.302
+      ],
+      "baseline_ms": 659.08,
+      "solution_ms": 1.96,
       "best_known_speedup": 1.0,
       "pct_of_best_known": 100.0,
       "new_best_known": true,
-      "detail": "speedup median 545.84x (197.1 ms -> 0.4 ms)"
+      "detail": "speedup median 334.37x (659.1 ms -> 2.0 ms)"
     },
     {
       "id": "prime-field-recurrence-forecast",
       "track": "algebra-geometry-coding",
       "verdict": "valid",
       "certificate_passed": true,
-      "effective_speedup": 92.05,
-      "pooled_speedup": 92.05,
-      "baseline_ms": 1521.86,
-      "solution_ms": 16.51,
+      "effective_speedup": 60.54,
+      "pooled_speedup": 60.54,
+      "iqr_speedup": 2.513,
+      "round_speedups": [
+        58.054,
+        60.54,
+        60.567,
+        42.615,
+        64.417
+      ],
+      "baseline_ms": 5660.71,
+      "solution_ms": 98.17,
       "best_known_speedup": 1.0,
       "pct_of_best_known": 100.0,
       "new_best_known": true,
-      "detail": "speedup median 92.05x (1521.9 ms -> 16.5 ms)"
+      "detail": "speedup median 60.54x (5660.7 ms -> 98.2 ms)"
     }
   ]
 }

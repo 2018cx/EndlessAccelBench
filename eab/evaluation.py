@@ -271,6 +271,8 @@ def evaluate_attempts(
             "certificate_passed": cert_ok,
             "effective_speedup": round(eff, 3),
             "pooled_speedup": round(float(res.get("pooled_speedup") or 0.0), 3) if cert_ok else 0.0,
+            **({"iqr_speedup": res["iqr_speedup"]} if cert_ok and res.get("iqr_speedup") is not None else {}),
+            **({"round_speedups": res["round_speedups"]} if cert_ok and res.get("round_speedups") else {}),
             "baseline_ms": res.get("baseline_ms"),
             "solution_ms": res.get("solution_ms"),
             "best_known_speedup": round(best_known, 3),

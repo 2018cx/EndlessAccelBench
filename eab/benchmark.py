@@ -27,6 +27,7 @@ from eab.problem import (
     ORACLE_SOLUTION_REL,
     TASK_TOML_FILE,
     discover_problem_dirs,
+    fingerprint_problem,
     load_problem,
     parse_solution_meta,
 )
@@ -117,7 +118,7 @@ def _model_family(model: str) -> str:
     return m.split("-", 1)[0] if m else ""
 
 
-def load_saved_evaluations(repo_root: Path) -> List[Dict[str, Any]]:
+def load_saved_evaluations(repo_root: Path, *, expected_suite: str = "") -> List[Dict[str, Any]]:
     """Load standardized `Model x Harness` evaluation reports stored in `evaluations/*.json`."""
     ev_dir = repo_root / "evaluations"
     if not ev_dir.is_dir():
@@ -128,9 +129,79 @@ def load_saved_evaluations(repo_root: Path) -> List[Dict[str, Any]]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             continue
-        if isinstance(data, dict) and isinstance(data.get("results"), list):
-            runs.append(data)
+        if not (isinstance(data, dict) and isinstance(data.get("results"), list)):
+            continue
+        if expected_suite and data.get("suite_version") and str(data.get("suite_version")) != expected_suite:
+            continue
+        runs.append(data)
     return runs
+
+
+def audit_suite_integrity(repo_root: Path) -> List[str]:
+    """Audit suite-wide consistency across tasks, lifecycle/records ledgers, and active `evaluations/*.json`."""
+    cfg = load_config(repo_root)
+    suite_ver = str(cfg.get("suite_version") or "v0.3")
+    issues: List[str] = []
+
+    dirs = discover_problem_dirs(repo_root)
+    known_ids = {d.name for d in dirs}
+    fps: Dict[str, str] = {}
+    for d in dirs:
+        try:
+            rec = load_problem(d, allowed_tracks=cfg["tracks"])
+            fp = fingerprint_problem(rec)
+            if fp in fps:
+                issues.append(f"duplicate task AST fingerprint between `{rec.id}` and `{fps[fp]}`.")
+            else:
+                fps[fp] = rec.id
+        except Exception as exc:  # noqa: BLE001
+            issues.append(str(exc))
+
+    lifecycle = lifecycle_by_problem(repo_root)
+    for pid in lifecycle:
+        if pid not in known_ids:
+            issues.append(f"maintainers/lifecycle.json references non-existent task `{pid}`.")
+
+    recorded = load_recorded_speedups(repo_root)
+    for pid in recorded:
+        if pid not in known_ids:
+            issues.append(f"maintainers/records.json references non-existent task `{pid}`.")
+
+    has_life_file = (repo_root / "maintainers" / "lifecycle.json").is_file()
+    default_status = "staging" if has_life_file else "active"
+    active_ids = {pid for pid in known_ids if lifecycle.get(pid, {}).get("status", default_status) == "active"}
+
+    ev_dir = repo_root / "evaluations"
+    if ev_dir.is_dir():
+        hosts = set()
+        for path in sorted(ev_dir.glob("*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except Exception as exc:  # noqa: BLE001
+                issues.append(f"evaluations/{path.name}: invalid JSON ({exc}).")
+                continue
+            ev_suite = str(data.get("suite_version") or "")
+            if ev_suite and ev_suite != suite_ver:
+                issues.append(
+                    f"evaluations/{path.name}: suite_version `{ev_suite}` mismatches active `{suite_ver}` "
+                    f"(archive older suite JSONs under `evaluations/archive_{ev_suite}/`)."
+                )
+            res_ids = {str(r.get("id") or "") for r in data.get("results", ()) if isinstance(r, dict)}
+            missing = sorted(active_ids - res_ids)
+            extra = sorted(res_ids - active_ids)
+            if missing:
+                issues.append(f"evaluations/{path.name}: missing active task(s): {', '.join(missing)}.")
+            if extra:
+                issues.append(f"evaluations/{path.name}: contains retired/unknown task(s): {', '.join(extra)}.")
+            env = data.get("environment") or {}
+            if env.get("system") and env.get("arch"):
+                hosts.add((str(env["system"]), str(env["arch"])))
+        if len(hosts) > 1:
+            issues.append(
+                f"evaluations/*.json mixes incompatible CPU host architectures {sorted(hosts)}; "
+                "all controlled blind runs in an active suite must share one timing host."
+            )
+    return issues
 
 
 def _build_entity_boards(
@@ -357,8 +428,39 @@ def _build_entity_boards(
         return rows
 
     models_board = _summarize_board(model_best, "model")
-    harnesses_board = _summarize_board(harness_best, "harness")
     pairs_board = _summarize_board(pair_best, "pair")
+
+    # Anti-cherry-picking harness rule: rank each harness by its single best complete `(harness, model, effort)`
+    # configuration rather than taking a synthetic task-by-task maximum across multiple runs/efforts.
+    best_cfg_by_harness: Dict[str, Dict[str, Any]] = {}
+    for p_row in pairs_board:
+        h = p_row["harness"]
+        if h not in best_cfg_by_harness:
+            best_cfg_by_harness[h] = {
+                "tasks_accelerated": p_row["tasks_accelerated"],
+                "tasks_total": p_row["tasks_total"],
+                "geomean_speedup": p_row["geomean_speedup"],
+                "attempted_geomean_speedup": p_row["attempted_geomean_speedup"],
+                "peak_speedup": p_row["peak_speedup"],
+                "log_progress_pct": p_row["log_progress_pct"],
+                "limit_proximity_pct": p_row["limit_proximity_pct"],
+                "attempted_proximity_pct": p_row["attempted_proximity_pct"],
+                "limits_held": p_row["limits_held"],
+                "per_problem": dict(p_row["per_problem"]),
+                "harness": h,
+                "label": p_row["harness_label"],
+                "configurations": [p_row["model_tier"]],
+            }
+    opaque_map = {h: pmap for h, pmap in harness_best.items() if h not in best_cfg_by_harness}
+    harnesses_board = list(best_cfg_by_harness.values()) + _summarize_board(opaque_map, "harness")
+    harnesses_board.sort(
+        key=lambda r: (
+            -r["geomean_speedup"],
+            -r["limit_proximity_pct"],
+            -r["limits_held"],
+            -r["peak_speedup"],
+        )
+    )
 
     solvers_board: List[Dict[str, Any]] = []
     for handle, info in solver_best.items():
@@ -390,7 +492,7 @@ def _build_entity_boards(
             "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
         })
     solvers_board.sort(
-        key=lambda r: (-r["limits_held"], -r["geomean_speedup"], -r["limit_proximity_pct"], r["solver"].lower())
+        key=lambda r: (-r["limits_held"], -r["attempted_geomean_speedup"], -r["peak_speedup"], r["solver"].lower())
     )
     return models_board, harnesses_board, pairs_board, solvers_board
 
@@ -401,7 +503,7 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
     lifecycle = lifecycle_by_problem(repo_root)
     recorded_map = load_recorded_speedups(repo_root)
     added_dates = _git_added_dates(repo_root)
-    eval_runs = load_saved_evaluations(repo_root)
+    eval_runs = load_saved_evaluations(repo_root, expected_suite=str(cfg.get("suite_version") or ""))
     as_of = now_iso()
 
     problems: List[Dict[str, Any]] = []

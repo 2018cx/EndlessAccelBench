@@ -262,8 +262,57 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str
     )
 
 
+def _task_records(tasks: List[Row], runs: List[Run], limits: Dict[str, float]) -> str:
+    ordered = sorted(tasks, key=lambda t: (-limits[t["id"]], t["id"]))
+    body = []
+    for t in ordered:
+        pid = t["id"]
+        lim = limits[pid]
+        holder_html = "1.00× baseline"
+        timing_str = "—"
+        best_val = 1.0
+        leader = t.get("leader")
+        if leader and float(leader.get("effective_speedup") or 0.0) >= lim - 1e-6:
+            best_val = float(leader["effective_speedup"])
+            holder_html = f'{escape(leader["solver"])}<small>{escape(leader.get("badge") or "arena PR")}</small>'
+            if leader.get("baseline_ms") is not None and leader.get("solution_ms") is not None:
+                timing_str = f'{leader["baseline_ms"]:.1f} → {leader["solution_ms"]:.2f} ms'
+        else:
+            for run in runs:
+                res = run.results.get(pid)
+                sp = round(_speed(res), 3)
+                if sp > best_val:
+                    best_val = sp
+                    holder_html = f'{escape(run.model)}<small>{escape(run.label)}</small>'
+                    if res and res.get("baseline_ms") is not None and res.get("solution_ms") is not None:
+                        timing_str = f'{res["baseline_ms"]:.1f} → {res["solution_ms"]:.2f} ms'
+        body.append(
+            f'<tr><th scope="row"><a href="#task-{pid}">{escape(pid)}</a>'
+            f'<small>{escape(TRACKS.get(t["track"], t["track"]))} · {escape(CERTS.get(t["certificate"], t["certificate"]))}</small></th>'
+            f'<td><strong>{lim:.3f}×</strong></td>'
+            f'<td>{timing_str}</td>'
+            f'<td>{holder_html}</td></tr>'
+        )
+    return (
+        '<p class="note"><b>Best-known record S* on every verified task</b> · Combines controlled blind sweeps '
+        'and open arena solver PRs without penalizing single-task contributors on unsubmitted tasks.</p>'
+        + _table(["Verified task", "Record S*", "Paired median", "Record holder"], body, "Per-task records", left_cols=(3,))
+    )
+
+
 def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -> str:
     boards = snap["leaderboards"]
+    arena_panel = (
+        _task_records(snap["active_problems"], runs, limits)
+        + '<p class="note" style="margin-top:1.75rem"><b>Full-suite Model × Harness configurations</b> · '
+        'Controlled blind sweeps separated by (harness, model, thinking effort).</p>'
+        + _ranking(
+            boards["blind_pairs"],
+            "Model × Harness",
+            best_key="best_for_pair",
+            best_label="Best per pair",
+        )
+    )
     entries = [
         ("models", icon("model") + "Models", _ranking(
             boards["blind_models"],
@@ -275,16 +324,10 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
         ("harnesses", icon("harness") + "Agent Harnesses", _ranking(
             boards["blind_harnesses"],
             "Agent harness",
-            note="Controlled blind runs · Best verified result per task for each agent scaffold (model and effort shown below).",
+            note="Controlled blind runs · Best single complete (model, thinking effort) run per agent scaffold (no multi-run cherry-picking).",
         )),
         ("matrix", icon("matrix") + "Per-Task Matrix", _matrix(snap["active_problems"], runs, limits)),
-        ("arena", icon("arena") + "All-Time Records", _ranking(
-            boards["pairs"],
-            "Model × Harness",
-            note="All verified submissions (blind runs + open arena solver PRs), separated by thinking effort.",
-            best_key="best_for_pair",
-            best_label="Best per pair",
-        )),
+        ("arena", icon("arena") + "All-Time Records", arena_panel),
         ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">How to contribute a task →</a>'),
     ]
     return f"""<section id="leaderboards" class="section">
@@ -301,15 +344,15 @@ def _people(boards: Row) -> str:
     ]
     solvers = [
         f'<tr><th scope="row">{escape(r["solver"])}</th><td>{r["limits_held"]}</td>'
-        f'<td>{r["geomean_speedup"]:.2f}×</td><td>{r["limit_proximity_pct"]:.1f}%</td></tr>'
+        f'<td>{r["tasks_accelerated"]}</td><td>{r["attempted_geomean_speedup"]:.2f}×</td><td>{r["peak_speedup"]:.2f}×</td></tr>'
         for r in boards["solvers"]
     ]
     return (
         '<div class="duo"><div><h3>Task Proposers</h3>'
         + _table(["Proposer", "Verified", "Tracks", "Total"], proposals, "Proposers")
         + '</div><div><h3>Limit Holders</h3>'
-        + _table(["Solver", "Records", "Avg speedup", "Log progress"], solvers, "Arena contributors")
-        + '</div></div><p class="note">Solver credits follow named arena submissions. Blind runs can also set limits.</p>'
+        + _table(["Solver", "Records", "Submitted", "Submitted avg", "Peak"], solvers, "Arena contributors")
+        + '</div></div><p class="note">Solver credits follow named arena submissions (scored on submitted tasks). Blind runs can also set limits.</p>'
     )
 
 

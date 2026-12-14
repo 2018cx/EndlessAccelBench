@@ -1,0 +1,51 @@
+name: Propose a New Algorithmic Task
+description: Share a short 3-part task abstract (bottleneck, mathematical certificate, and clean 1.00x baseline) before packaging a full Harbor PR.
+title: "[Task Proposal] "
+labels: ["task-proposal"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Domain Track
+      options:
+        - sequence-matrix-kernels (Sequence & Structured Matrix Kernels)
+        - convex-optimal-transport (Convex Optimization & Optimal Transport)
+        - graph-combinatorial (Graph & Combinatorial Optimization)
+        - linear-algebra-pde (Numerical Linear Algebra & PDE Simulation)
+        - signal-statistics (Signal Recovery & Statistical Inference)
+        - algebra-geometry-coding (Exact Algebra, Computational Geometry & Coding)
+    validations:
+      required: true
+  - type: dropdown
+    id: certificate
+    attributes:
+      label: Self-Verifying Mathematical Certificate Class
+      options:
+        - primal-dual-gap (Primal-Dual Duality Gap Certificate)
+        - exact-lp-slackness (Exact Rational/Integer Primal-Dual Complementary Slackness)
+        - kkt-implicit-residual (KKT & Implicit-Differentiation Residual Certificate)
+        - operator-invariant (Exact Algebraic / Conservation / Operator Residual Certificate)
+        - arbitrary-precision-oracle (Out-of-Clock Arbitrary-Precision Decimal/Rational Oracle)
+    validations:
+      required: true
+  - type: textarea
+    id: abstract
+    attributes:
+      label: 1. Problem Abstract & Algorithmic Bottleneck
+      description: Describe the single-thread CPU computational problem, input/output sizes, and why it is non-trivial and distinct from existing tasks.
+    validations:
+      required: true
+  - type: textarea
+    id: math_check
+    attributes:
+      label: 2. Exact Mathematical Certificate & OOD Holdout Plan
+      description: State the exact equations/tolerances checked by verify(inp, out, ref_out) (no loose np.allclose) and how generate_holdout(seed) scales dimensions or conditioning.
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: 3. Clean 1.00x Baseline & Expected Algorithmic Headroom
+      description: Describe the idiomatic vectorized NumPy/SciPy 1.00x baseline (~15 ms - 10 s batch) and what deeper mathematical/algorithmic idea unlocks 5x-100x+ speedup.
+    validations:
+      required: true

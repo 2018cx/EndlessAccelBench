@@ -100,6 +100,23 @@ def _geomean(values: Iterable[float]) -> float:
     return math.exp(sum(math.log(v) for v in vals) / len(vals))
 
 
+def log_progress_pct(speedup: float, limit: float) -> float:
+    """Multiplicative headroom captured from 1.00x baseline to S* in log-space (0% for <= 1.00x)."""
+    if speedup <= 1.0:
+        return 0.0
+    if limit <= 1.0 or speedup >= limit:
+        return 100.0
+    return min(100.0, max(0.0, 100.0 * math.log(speedup) / math.log(limit)))
+
+
+def _model_family(model: str) -> str:
+    m = (model or "").strip().lower()
+    for prefix in ("gpt", "gemini", "claude", "qwen", "deepseek", "kimi", "grok", "swe"):
+        if m.startswith(prefix):
+            return prefix
+    return m.split("-", 1)[0] if m else ""
+
+
 def load_saved_evaluations(repo_root: Path) -> List[Dict[str, Any]]:
     """Load standardized `Model x Harness` evaluation reports stored in `evaluations/*.json`."""
     ev_dir = repo_root / "evaluations"
@@ -250,30 +267,33 @@ def _build_entity_boards(
             attempted_vals = [pmap[pid] for pid in active_ids if pid in pmap and pmap[pid] > 0]
             if not attempted_vals:
                 continue
-            # Unattempted tasks default to `1.0x` (the proposer's baseline) for overall benchmark geomean,
-            # and `0%` toward best-known limit proximity so full coverage is rewarded fairly.
+            # Unattempted or regressed tasks default to `1.0x` (the proposer's baseline) for overall benchmark geomean,
+            # and `0%` in log-progress toward S* (no free credit for <= 1.00x).
             full_speedups = [max(1.0, pmap.get(pid, 1.0)) for pid in active_ids]
             proximities = [
-                min(100.0, 100.0 * pmap[pid] / best_by_pid[pid]) if pid in pmap and best_by_pid[pid] > 0 else 0.0
+                log_progress_pct(pmap[pid], best_by_pid[pid]) if pid in pmap else 0.0
                 for pid in active_ids
             ]
             attempted_proximities = [
-                min(100.0, 100.0 * pmap[pid] / best_by_pid[pid])
+                log_progress_pct(pmap[pid], best_by_pid[pid])
                 for pid in active_ids
-                if pid in pmap and best_by_pid[pid] > 0
+                if pid in pmap
             ]
             limits_held = sum(
                 1 for pid in active_ids
                 if pid in pmap and best_by_pid[pid] > 1.0 and pmap[pid] >= best_by_pid[pid] - 1e-6
             )
+            log_prog = round(sum(proximities) / max(1, n_active), 1)
+            att_prog = round(sum(attempted_proximities) / max(1, len(attempted_proximities)), 1)
             entry: Dict[str, Any] = {
                 "tasks_accelerated": sum(1 for v in pmap.values() if v > 1.0),
                 "tasks_total": n_active,
                 "geomean_speedup": round(_geomean(full_speedups), 3),
                 "attempted_geomean_speedup": round(_geomean(attempted_vals), 3),
                 "peak_speedup": round(max(attempted_vals), 3),
-                "limit_proximity_pct": round(sum(proximities) / max(1, n_active), 1),
-                "attempted_proximity_pct": round(sum(attempted_proximities) / max(1, len(attempted_proximities)), 1),
+                "log_progress_pct": log_prog,
+                "limit_proximity_pct": log_prog,
+                "attempted_proximity_pct": att_prog,
                 "limits_held": limits_held,
                 "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
             }
@@ -314,8 +334,8 @@ def _build_entity_boards(
 
         rows.sort(
             key=lambda r: (
-                -r["limit_proximity_pct"],
                 -r["geomean_speedup"],
+                -r["limit_proximity_pct"],
                 -r["limits_held"],
                 -r["peak_speedup"],
                 -r.get("effort_rank", 0),
@@ -348,13 +368,14 @@ def _build_entity_boards(
             continue
         full_speedups = [max(1.0, pmap.get(pid, 1.0)) for pid in active_ids]
         proximities = [
-            min(100.0, 100.0 * pmap[pid] / best_by_pid[pid]) if pid in pmap else 0.0
+            log_progress_pct(pmap[pid], best_by_pid[pid]) if pid in pmap else 0.0
             for pid in active_ids
         ]
         limits_held = sum(
             1 for pid in active_ids
             if pid in pmap and best_by_pid[pid] > 1.0 and pmap[pid] >= best_by_pid[pid] - 1e-6
         )
+        log_prog_s = round(sum(proximities) / max(1, n_active), 1)
         solvers_board.append({
             "solver": handle,
             "tasks_accelerated": sum(1 for v in vals if v > 1.0),
@@ -362,13 +383,14 @@ def _build_entity_boards(
             "geomean_speedup": round(_geomean(full_speedups), 3),
             "attempted_geomean_speedup": round(_geomean(vals), 3),
             "peak_speedup": round(max(vals), 3),
-            "limit_proximity_pct": round(sum(proximities) / max(1, n_active), 1),
+            "log_progress_pct": log_prog_s,
+            "limit_proximity_pct": log_prog_s,
             "limits_held": limits_held,
             "agents": sorted(info["agents"]),
             "per_problem": {pid: round(pmap[pid], 3) for pid in active_ids if pid in pmap},
         })
     solvers_board.sort(
-        key=lambda r: (-r["limits_held"], -r["limit_proximity_pct"], -r["geomean_speedup"], r["solver"].lower())
+        key=lambda r: (-r["limits_held"], -r["geomean_speedup"], -r["limit_proximity_pct"], r["solver"].lower())
     )
     return models_board, harnesses_board, pairs_board, solvers_board
 
@@ -604,9 +626,36 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
             "best_speedup": round(max((p["best_known_speedup"] for p in t_active), default=1.0), 3),
         })
 
+    # Compute quantitative saturation diagnostics per active problem against `cfg["retirement_policy"]`
+    ret_pol = cfg.get("retirement_policy", {})
+    min_fams = int(ret_pol.get("min_model_families", 3))
+    min_prog = float(ret_pol.get("min_log_progress_pct", 85.0))
+    task_ceilings: Dict[str, float] = {p["id"]: max(1.0, float(p["best_known_speedup"])) for p in active_problems}
+    for run in eval_runs:
+        for row in run.get("results", ()):
+            if row.get("certificate_passed") and row.get("id") in task_ceilings:
+                task_ceilings[row["id"]] = max(task_ceilings[row["id"]], round(float(row.get("effective_speedup") or 0.0), 3))
+    for p in active_problems:
+        pid = p["id"]
+        ceil = task_ceilings[pid]
+        near_fams = {
+            _model_family(r["model"])
+            for r in models_board
+            if pid in r["per_problem"] and log_progress_pct(r["per_problem"][pid], ceil) >= min_prog
+        }
+        near_fams.discard("")
+        p["saturation"] = {
+            "families_near_limit": sorted(near_fams),
+            "families_count": len(near_fams),
+            "threshold_log_progress_pct": min_prog,
+            "eligible_by_family_breadth": len(near_fams) >= min_fams,
+        }
+
     return {
         "attribution_schema": ATTRIBUTION_SCHEMA,
         "benchmark": PROJECT_NAME,
+        "suite_version": cfg.get("suite_version", "v0.1"),
+        "retirement_policy": ret_pol,
         "subtitle": PROJECT_SUBTITLE,
         "title": PROJECT_TITLE,
         "version": __version__,

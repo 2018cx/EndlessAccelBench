@@ -32,12 +32,19 @@ DIFFICULTY_TIERS: Dict[str, str] = {
 }
 
 DEFAULT_CONFIG: Dict[str, Any] = {
+    "suite_version": "v0.1",
     "maintainers": ["@jweihe"],
     "admission": {
         "min_baseline_batch_ms": 15.0,
         "max_baseline_batch_ms": 10000.0,
         "min_first_record_speedup": 1.2,
         "min_incumbent_gain": 1.1,
+    },
+    "retirement_policy": {
+        "min_model_families": 3,
+        "min_log_progress_pct": 85.0,
+        "min_plateau_days": 60,
+        "min_breakthrough_gain": 1.1,
     },
     "tracks": DEFAULT_TRACKS,
     "llm_review": {"model": "gpt-6.3-astra", "max_per_pr": 3},
@@ -50,9 +57,11 @@ def load_config(repo_root: Path) -> Dict[str, Any]:
         return json.loads(json.dumps(DEFAULT_CONFIG))
     raw = json.loads(path.read_text(encoding="utf-8"))
     cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+    if isinstance(raw.get("suite_version"), str) and raw["suite_version"].strip():
+        cfg["suite_version"] = raw["suite_version"].strip()
     if "maintainers" in raw:
         cfg["maintainers"] = list(raw["maintainers"])
-    for key in ("admission", "tracks", "llm_review"):
+    for key in ("admission", "retirement_policy", "tracks", "llm_review"):
         if isinstance(raw.get(key), dict):
             cfg[key].update(raw[key])
     return cfg

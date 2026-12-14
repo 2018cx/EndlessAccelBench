@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import platform
 import shutil
+import sys
 from typing import Any, Dict, Iterable, List, Optional
 
 from eab import CANARY, PROJECT_TITLE, __version__
-from eab.benchmark import load_benchmark_snapshot, now_iso
+from eab.benchmark import load_benchmark_snapshot, log_progress_pct, now_iso
 from eab.config import CERTIFICATE_TYPES, load_config
 from eab.harbor import render_solve_sh
 from eab.problem import ProblemRecord, evaluate_solution, load_problem
@@ -34,7 +36,8 @@ def task_prompt(rec: ProblemRecord) -> str:
         "Sandbox constraints:\n"
         "- Write a self-contained Python module defining `def solve(inp): ...`.\n"
         "- Allowed imports: Python math/collections stdlib (`math`, `cmath`, `random`, `fractions`, `decimal`, "
-        "`itertools`, `functools`, `collections`, `heapq`, `bisect`, `array`, `statistics`), `numpy`, `scipy`, `torch`.\n"
+        "`itertools`, `functools`, `collections` including `namedtuple`/`deque`, `heapq`, `bisect`, `array`, `statistics`), "
+        "`numpy`, `scipy`, `torch`.\n"
         "- Disallowed: `class` definitions, decorators (`@lru_cache`, `@njit`), Cython/Numba/ctypes/JIT/C extensions, "
         "file or OS I/O, threads/multiprocessing, string `.format()`, private (`_attr`) attribute access, or mutating "
         "object attributes. Execution runs single-threaded (`OMP/MKL/OPENBLAS_NUM_THREADS=1`) in a fresh module "
@@ -110,6 +113,7 @@ def export_release(
     manifest = {
         "benchmark": PROJECT_TITLE,
         "format": "harbor-1.0",
+        "suite_version": snap.get("suite_version", "v0.1"),
         "eab_version": __version__,
         "revision": snap["revision"],
         "as_of": snap["as_of"],
@@ -123,12 +127,29 @@ def export_release(
     return manifest
 
 
+def runtime_environment_info() -> Dict[str, Any]:
+    info: Dict[str, Any] = {
+        "system": platform.system().lower(),
+        "arch": platform.machine().lower(),
+        "python": platform.python_version(),
+        "single_thread": True,
+    }
+    for pkg in ("numpy", "scipy"):
+        try:
+            mod = __import__(pkg)
+            info[pkg] = getattr(mod, "__version__", "")
+        except Exception:  # noqa: BLE001
+            pass
+    return info
+
+
 def _summarize_eval_results(
     results: List[Dict[str, Any]],
     *,
     model: str,
     harness: str,
     reasoning_effort: str,
+    suite_version: str = "v0.1",
     source: str = "eab-eval",
 ) -> Dict[str, Any]:
     n_total = max(1, len(results))
@@ -137,13 +158,16 @@ def _summarize_eval_results(
     valid_only = [r["effective_speedup"] for r in results if r["certificate_passed"] and r["effective_speedup"] > 0]
     geomean_all = math.exp(sum(math.log(v) for v in clamped) / n_total) if results else 1.0
     geomean_valid = math.exp(sum(math.log(v) for v in valid_only) / len(valid_only)) if valid_only else 0.0
-    mean_pct = sum(min(100.0, r["pct_of_best_known"]) for r in results) / n_total if results else 0.0
+    mean_pct = sum(min(100.0, max(0.0, r["pct_of_best_known"])) for r in results) / n_total if results else 0.0
+    mean_pct_r = round(mean_pct, 1)
 
     return {
         "benchmark": PROJECT_TITLE,
+        "suite_version": suite_version,
         "eab_version": __version__,
         "source": source,
         "evaluated_at": now_iso(),
+        "environment": runtime_environment_info(),
         "model": model,
         "harness": harness,
         "reasoning_effort": reasoning_effort,
@@ -154,7 +178,8 @@ def _summarize_eval_results(
             "geomean_speedup": round(geomean_all, 3),
             "valid_geomean_speedup": round(geomean_valid, 3),
             "peak_speedup": round(max((r["effective_speedup"] for r in results), default=0.0), 3),
-            "limit_proximity_pct": round(mean_pct, 1),
+            "log_progress_pct": mean_pct_r,
+            "limit_proximity_pct": mean_pct_r,
             "new_limits_set": sum(1 for r in results if r.get("new_best_known")),
         },
         "results": results,
@@ -238,7 +263,7 @@ def evaluate_attempts(
         cert_ok = bool(res.get("certificate_passed"))
         eff = float(res.get("effective_speedup") or 0.0) if cert_ok else 0.0
         ref_ceil = max(best_known, eff, 1.0)
-        pct = round(100.0 * eff / ref_ceil, 1) if (cert_ok and ref_ceil > 0) else 0.0
+        pct = round(log_progress_pct(eff, ref_ceil), 1) if cert_ok else 0.0
         results.append({
             "id": pid,
             "track": rec.track,
@@ -329,7 +354,7 @@ def import_harbor_job(
         eff = tr["effective_speedup"]
         cert_ok = tr["certificate_passed"]
         ref_ceil = max(best_known, eff, 1.0)
-        pct = round(100.0 * eff / ref_ceil, 1) if cert_ok else 0.0
+        pct = round(log_progress_pct(eff, ref_ceil), 1) if cert_ok else 0.0
         results.append({
             "id": pid,
             "track": item["track"],

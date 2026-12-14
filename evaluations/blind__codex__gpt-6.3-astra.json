@@ -1,8 +1,15 @@
 {
   "benchmark": "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems",
+  "suite_version": "v0.1",
   "eab_version": "0.1.0",
   "source": "eab-eval",
   "evaluated_at": "2026-12-13T22:43:25Z",
+  "environment": {
+    "system": "darwin",
+    "arch": "arm64",
+    "single_thread": true,
+    "protocol": "paired-interleaved-cold-module"
+  },
   "model": "gpt-6.3-astra",
   "harness": "codex",
   "reasoning_effort": "xhigh",
@@ -13,8 +20,9 @@
     "geomean_speedup": 7.791,
     "valid_geomean_speedup": 7.791,
     "peak_speedup": 30.876,
-    "limit_proximity_pct": 58.3,
-    "new_limits_set": 0
+    "limit_proximity_pct": 73.1,
+    "new_limits_set": 0,
+    "log_progress_pct": 73.1
   },
   "results": [
     {
@@ -27,7 +35,7 @@
       "baseline_ms": 237.41,
       "solution_ms": 106.44,
       "best_known_speedup": 7.885,
-      "pct_of_best_known": 30.5,
+      "pct_of_best_known": 42.5,
       "new_best_known": false,
       "detail": "speedup median 2.40x (237.4 ms -> 106.4 ms)"
     },
@@ -41,7 +49,7 @@
       "baseline_ms": 255.67,
       "solution_ms": 15.15,
       "best_known_speedup": 18.365,
-      "pct_of_best_known": 98.2,
+      "pct_of_best_known": 99.4,
       "new_best_known": false,
       "detail": "speedup median 18.04x (255.7 ms -> 15.2 ms)"
     },
@@ -55,7 +63,7 @@
       "baseline_ms": 2025.29,
       "solution_ms": 59.37,
       "best_known_speedup": 52.51,
-      "pct_of_best_known": 58.8,
+      "pct_of_best_known": 86.0,
       "new_best_known": false,
       "detail": "speedup median 30.88x (2025.3 ms -> 59.4 ms)"
     },
@@ -69,7 +77,7 @@
       "baseline_ms": 38413.05,
       "solution_ms": 9129.68,
       "best_known_speedup": 8.041,
-      "pct_of_best_known": 41.3,
+      "pct_of_best_known": 57.6,
       "new_best_known": false,
       "detail": "speedup effective 3.32x, pooled 4.21x (38413.1 ms -> 9129.7 ms); groups: d8-anisotropic=6.098x (pass), d8-shifted=3.320x (pass), d16-anisotropic=4.108x (pass), d16-shifted=3.872x (pass)",
       "timing_groups": {
@@ -113,7 +121,7 @@
       "baseline_ms": 145.64,
       "solution_ms": 17.68,
       "best_known_speedup": 10.331,
-      "pct_of_best_known": 62.5,
+      "pct_of_best_known": 79.9,
       "new_best_known": false,
       "detail": "speedup effective 6.46x, pooled 6.46x (145.6 ms -> 17.7 ms); groups: delta-16=6.758x (pass), delta-20=7.162x (pass)",
       "timing_groups": {

@@ -40,13 +40,13 @@ BANNED_NAMES = {
     "globals", "locals", "vars", "dir", "getattr", "setattr", "delattr", "hasattr",
     "type", "object", "super", "memoryview", "classmethod", "staticmethod", "property", "format",
     "singledispatch", "singledispatchmethod", "lru_cache", "cache", "cached_property",
-    "partialmethod", "total_ordering", "wraps", "update_wrapper", "namedtuple",
+    "partialmethod", "total_ordering", "wraps", "update_wrapper",
     "attrgetter", "methodcaller",
 }
 BANNED_ATTRS = {
     "format", "format_map", "mro",
     "singledispatch", "singledispatchmethod", "partialmethod", "total_ordering",
-    "wraps", "update_wrapper", "namedtuple", "register", "dispatch", "registry",
+    "wraps", "update_wrapper", "register", "dispatch", "registry",
     "attrgetter", "methodcaller",
     "load", "loads", "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "from_file",
     "save", "savez", "savez_compressed", "savetxt", "memmap", "open_memmap", "DataSource", "npyio",
@@ -261,17 +261,21 @@ def _worker_run(payload: Dict[str, Any]) -> Dict[str, Any]:
     all_seeds = pub_seeds + hold_seeds
 
     group_positions: Dict[str, List[int]] = {}
+    has_ood_holdout = False
     if timing_groups:
         gen_group = task_env["generate_group"]
+        gen_hold_group = task_env.get("generate_holdout_group", gen_group)
+        has_ood_holdout = "generate_holdout_group" in task_env
         width = len(timing_groups)
         group_positions = {g: list(range(i, cases, width)) for i, g in enumerate(timing_groups)}
-        inputs = [
-            gen_group(seed, timing_groups[i % width], i // width)
-            for seeds in (pub_seeds, hold_seeds)
-            for i, seed in enumerate(seeds)
-        ]
+        pub_inputs = [gen_group(seed, timing_groups[i % width], i // width) for i, seed in enumerate(pub_seeds)]
+        hold_inputs = [gen_hold_group(seed, timing_groups[i % width], i // width) for i, seed in enumerate(hold_seeds)]
+        inputs = pub_inputs + hold_inputs
     else:
-        inputs = [task_env["generate"](seed) for seed in all_seeds]
+        gen_pub = task_env["generate"]
+        gen_hold = task_env.get("generate_holdout", gen_pub)
+        has_ood_holdout = "generate_holdout" in task_env
+        inputs = [gen_pub(seed) for seed in pub_seeds] + [gen_hold(seed) for seed in hold_seeds]
 
     ref_outputs = []
     base_limit_s = time_limit_s if action == "validate" else time_limit_s * 2.0
@@ -301,6 +305,7 @@ def _worker_run(payload: Dict[str, Any]) -> Dict[str, Any]:
             "ok": True,
             "cases": len(all_seeds),
             "baseline_ms": round(batch_s * 1000.0, 2),
+            "holdout_ood": has_ood_holdout,
         }
 
     sol_code = compile(ast.parse(payload["sol_src"], filename=f"{pid}/solution.py"), f"{pid}/solution.py", "exec")

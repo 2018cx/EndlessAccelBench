@@ -10,7 +10,7 @@ import re
 import shutil
 from typing import Any, Dict, List, Optional, Tuple
 
-from eab.benchmark import load_benchmark_snapshot
+from eab.benchmark import load_benchmark_snapshot, log_progress_pct
 from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS
 from eab.docs_site import contributors, documentation, inline
 from eab.site_theme import HOME, REPO, STATIC, command, icon, orbit, page, tabs
@@ -102,10 +102,11 @@ def _hero(snap: Row, peak: float) -> str:
         ("harbor", "Harbor", command("eab export --out _export\n" + harbor_run)),
         ("local", "Local CLI", command('pip install -e ".[science]"\neab scores')),
     ])
+    suite = snap.get("suite_version", "v" + str(snap["version"]))
     return f"""
     <div class="hero">
       <div>
-        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Pure Algorithm <span>/</span> v{escape(snap['version'])}</p>
+        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Pure Algorithm <span>/</span> Suite {escape(suite)}</p>
         <h1>Endless<em>Accel</em>Bench</h1>
         <p class="subtitle">How fast can an AI agent make an algorithm — without breaking the math?</p>
         <p class="intro">Each task gives the agent a clean 1.00× NumPy/SciPy baseline on one CPU core — no GPUs, no multi-threading, no Cython.
@@ -197,13 +198,13 @@ def _ranking(
         body.append(
             f'<tr{best_attr}><td {rank_attrs}>{i:02}</td><th scope="row">{name}</th>'
             f'{effort_td}'
-            f'<td><div class="proximity">{_bar(pct)}{pct:.1f}%</div></td>'
             f'<td><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
+            f'<td><div class="proximity">{_bar(pct)}{pct:.1f}%</div></td>'
             f'<td>{r["peak_speedup"]:.2f}×</td><td>{r["limits_held"]}</td>'
             f'<td>{r["tasks_accelerated"]}/{r["tasks_total"]}</td></tr>'
         )
     headers = ["Rank", kind] + (["Effort"] if show_effort else []) + [
-        "Closest to best (S*)", "Avg speedup", "Peak", "Records", "Tasks &gt;1×"
+        "Avg speedup", "Log progress to S*", "Peak", "Records", "Tasks &gt;1×"
     ]
     left_cols = (2,) if show_effort else ()
     header_bar = f'<p class="note">{note}</p>' if note else ""
@@ -222,9 +223,9 @@ def _ranking(
     )
     table = _table(headers, body, kind + " ranking", sortable=True, left_cols=left_cols)
     return header_bar + table + (
-        '<p class="fine"><b>How to read:</b> <b>Avg speedup</b> is the geometric-mean speedup over the 1.00× baseline '
-        '(failed or missing tasks count as 1.00×). <b>Closest to best (S*)</b> averages how close the solver gets to the '
-        'fastest known result S* on each task (100% = holds the record; failed = 0%). '
+        '<p class="fine"><b>How to read:</b> Ranked by <b>Avg speedup</b> (geometric mean over the 1.00× baseline; '
+        'failed or missing tasks count as 1.00×). <b>Log progress to S*</b> measures orders-of-magnitude progress from '
+        '1.00× toward the current record S* (≤ 1.00× scores 0%; matching S* scores 100%). '
         + effort_clause + "</p>"
     )
 
@@ -245,7 +246,7 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str
             winner = ' class="winner"' if speed and speed == best else ""
             cell = "—"
             if result:
-                pct = min(100, 100 * speed / limit)
+                pct = log_progress_pct(speed, limit)
                 cell = f'{speed:.3f}×<small>{pct:.1f}%</small>' if speed else '0.000×<small>0.0% · Failed</small>'
                 if winner:
                     cell += '<span class="sr-only">Fastest blind run</span>'
@@ -255,8 +256,8 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str
             f'{"".join(cells)}<td><strong>{limit:.3f}×</strong></td></tr>'
         )
     return (
-        '<p class="note"><b>Speedup on every task</b> · Each cell shows speedup over the 1.00× baseline and % of the '
-        'current record S*. Highlighted cells mark the fastest blind run on that task.</p>'
+        '<p class="note"><b>Speedup on every task</b> · Each cell shows speedup over the 1.00× baseline and '
+        'log-scale progress toward S* (≤ 1.00× scores 0%). Highlighted cells mark the fastest blind run on that task.</p>'
         '<div class="matrix">' + _table(headers, body, "Per-task speedup matrix") + "</div>"
     )
 
@@ -300,14 +301,14 @@ def _people(boards: Row) -> str:
     ]
     solvers = [
         f'<tr><th scope="row">{escape(r["solver"])}</th><td>{r["limits_held"]}</td>'
-        f'<td>{r["limit_proximity_pct"]:.1f}%</td><td>{r["geomean_speedup"]:.2f}×</td></tr>'
+        f'<td>{r["geomean_speedup"]:.2f}×</td><td>{r["limit_proximity_pct"]:.1f}%</td></tr>'
         for r in boards["solvers"]
     ]
     return (
         '<div class="duo"><div><h3>Task Proposers</h3>'
         + _table(["Proposer", "Verified", "Tracks", "Total"], proposals, "Proposers")
         + '</div><div><h3>Limit Holders</h3>'
-        + _table(["Solver", "Limits held", "Proximity", "Geomean"], solvers, "Arena contributors")
+        + _table(["Solver", "Records", "Avg speedup", "Log progress"], solvers, "Arena contributors")
         + '</div></div><p class="note">Solver credits follow named arena submissions. Blind runs can also set limits.</p>'
     )
 
@@ -442,7 +443,8 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
         "", snap["canary"], "", f'Version {snap["version"]} · revision {snap["revision"]}',
         "Only verified tasks count toward rankings. Staging tasks await calibration. Retired tasks remain archived.",
         "Raw speedup is relative to the proposer's locked 1.00× baseline. S* includes certified blind and arena runs.",
-        "Rank by mean proximity to S* (capped at 100% per task), then geometric-mean speedup (floor 1.00×).",
+        "Rank primarily by geometric-mean speedup (floor 1.00×), then mean log-scale progress toward S* "
+        "(100 * max(0, min(1, ln(S) / ln(S*))), strictly 0% for S <= 1.00×).",
         "Models and Arena pair standings treat each (model, reasoning_effort) tier as a separate entry.",
         "Use the task_limits mapping for S*. Task best_known_speedup records the arena reference.",
         "", "## Resources", "", f"- [Snapshot]({HOME}benchmark.json)", f"- [Evaluation]({HOME}docs/#evaluation)",

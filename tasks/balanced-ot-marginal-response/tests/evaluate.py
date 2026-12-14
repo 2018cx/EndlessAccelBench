@@ -36,13 +36,13 @@ BANNED_NAMES = {
     "globals", "locals", "vars", "dir", "getattr", "setattr", "delattr", "hasattr",
     "type", "object", "super", "memoryview", "classmethod", "staticmethod", "property", "format",
     "singledispatch", "singledispatchmethod", "lru_cache", "cache", "cached_property",
-    "partialmethod", "total_ordering", "wraps", "update_wrapper", "namedtuple",
+    "partialmethod", "total_ordering", "wraps", "update_wrapper",
     "attrgetter", "methodcaller",
 }
 BANNED_ATTRS = {
     "format", "format_map", "mro",
     "singledispatch", "singledispatchmethod", "partialmethod", "total_ordering",
-    "wraps", "update_wrapper", "namedtuple", "register", "dispatch", "registry",
+    "wraps", "update_wrapper", "register", "dispatch", "registry",
     "attrgetter", "methodcaller",
     "load", "loads", "loadtxt", "genfromtxt", "fromfile", "fromregex", "tofile", "from_file",
     "save", "savez", "savez_compressed", "savetxt", "memmap", "open_memmap", "DataSource", "npyio",
@@ -90,8 +90,8 @@ def _builtins() -> Dict[str, Any]:
 def _lint(source: str, label: str, req_fns: Tuple[str, ...]) -> ast.Module:
     tree = ast.parse(source, filename=label)
     nodes = list(ast.walk(tree))
-    if len(nodes) > 2500:
-        raise ValueError(f"{label}: AST exceeds 2500 nodes ({len(nodes)}).")
+    if len(nodes) > 4000:
+        raise ValueError(f"{label}: AST exceeds 4000 nodes ({len(nodes)}).")
     top_fns = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
     for req in req_fns:
         if req not in top_fns:
@@ -180,11 +180,16 @@ def main() -> int:
         group_positions: Dict[str, List[int]] = {}
         if timing_groups:
             gen_group = task_env["generate_group"]
+            gen_hold_group = task_env.get("generate_holdout_group", gen_group)
             w = len(timing_groups)
             group_positions = {g: list(range(i, cases, w)) for i, g in enumerate(timing_groups)}
-            inputs = [gen_group(s, timing_groups[i % w], i // w) for seeds in (pub_seeds, hold_seeds) for i, s in enumerate(seeds)]
+            inputs = [gen_group(s, timing_groups[i % w], i // w) for i, s in enumerate(pub_seeds)] + [
+                gen_hold_group(s, timing_groups[i % w], i // w) for i, s in enumerate(hold_seeds)
+            ]
         else:
-            inputs = [task_env["generate"](s) for s in (pub_seeds + hold_seeds)]
+            gen_pub = task_env["generate"]
+            gen_hold = task_env.get("generate_holdout", gen_pub)
+            inputs = [gen_pub(s) for s in pub_seeds] + [gen_hold(s) for s in hold_seeds]
 
         refs = [base_solve(copy.deepcopy(inp)) for inp in inputs]
         sol_code = compile(ast.parse(sol_src, "solution.py"), "solution.py", "exec")

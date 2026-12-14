@@ -47,21 +47,21 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 
 ## Controlled blind evaluations
 
-**v0.1 · 5 verified tasks · 4 models · 3 harnesses.** Every run started from the `1.00×` baseline in an isolated workspace. Each `(model, thinking effort)` configuration is ranked as its own entry:
+**Suite v0.1 · 5 verified tasks · 4 models · 3 harnesses.** Every run started from the `1.00×` baseline on the same single-thread evaluation host using paired interleaved A/B timing. Each `(model, thinking effort)` configuration is ranked by **Avg speedup**:
 
-| Model | Effort | Harness | Closest to best (S*) | Avg speedup | Peak | Records |
+| Model | Effort | Harness | Avg speedup | Log progress to S* | Peak | Records |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| `gpt-6.3-astra` | `xhigh` | Codex | **58.0%** | **7.79×** | 30.88× | 0 |
-| `gemini-4-carbon` | `high` | Antigravity | 41.2% | 4.54× | **53.88×** | **1** |
-| `claude-opus-5-5` | `xhigh` | Claude Code | 18.2% | 2.46× | 12.05× | 0 |
-| `qwen4-max` | `xhigh` | Claude Code | 13.7% | 1.88× | 12.98× | 0 |
+| `gpt-6.3-astra` | `xhigh` | Codex | **7.79×** | **73.1%** | 30.88× | 0 |
+| `gemini-4-carbon` | `high` | Antigravity | 4.54× | 48.0% | **53.88×** | **1** |
+| `claude-opus-5-5` | `xhigh` | Claude Code | 2.46× | 29.1% | 12.05× | 0 |
+| `qwen4-max` | `xhigh` | Claude Code | 1.88× | 17.6% | 12.98× | 0 |
 
 [See per-task matrix](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Frozen evaluation JSONs](evaluations/) · [All-time records](maintainers/records.json)
 
 **How to read the numbers:**
-- **Speedup (`×`)** — How many times faster the solver runs than the `1.00×` baseline on paired hidden trials.
-- **`S*` (current record)** — The fastest verified speedup achieved on that task across blind runs and arena submissions.
-- **Closest to best (`%`)** — Average of `100 × min(1, speedup / S*)` across verified tasks (`100%` = holds every record; failed/missing = `0%`). **Avg speedup** is the geometric mean across verified tasks (floor `1.00×`).
+- **Avg speedup (`×`, primary rank)** — Geometric-mean speedup over the `1.00×` baseline across all verified tasks (failed or missing tasks count as `1.00×`). Stationary: unaffected when future runs push `S*` higher.
+- **`S*` (current record)** — Fastest verified speedup on that task across blind runs and arena submissions.
+- **Log progress to `S*` (`%`)** — Average of `100 × max(0, min(1, ln(S) / ln(S*)))` across verified tasks (`≤ 1.00×` strictly scores `0%`; matching `S*` scores `100%`).
 
 ## Verified tasks
 

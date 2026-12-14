@@ -327,6 +327,7 @@ def validate_problem(
         "certificate": rec.certificate,
         "cases": res["cases"],
         "baseline_ms": res["baseline_ms"],
+        "holdout_ood": bool(res.get("holdout_ood")),
     }
 
 

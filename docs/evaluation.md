@@ -4,12 +4,14 @@ You can evaluate a full coding agent in Harbor (`1 CPU` Docker container) or tes
 
 ## 1. How scoring works
 
-- **Raw speedup (×)** — How many times faster `solution.py` runs than `baseline.py` (median ratio across paired trials on hidden inputs). For tasks with multiple size/regime groups, the slowest group median counts so solvers cannot game only easy inputs. Failed math checks score `0.00×`.
+- **Raw speedup (×)** — How many times faster `solution.py` runs than `baseline.py` (median ratio across paired interleaved A/B trials on hidden inputs). For tasks with multiple size/regime groups, the slowest group median counts so solvers cannot game only easy inputs. Failed math checks score `0.00×`.
+- **Avg speedup (×, primary rank)** — Geometric mean of `max(1.00, speedup)` across all verified tasks in the active suite (`Suite v0.1`). Because geometric mean depends only on paired baseline-vs-solution ratios, model rankings never suffer retroactive rank reversal when `S*` rises.
 - **Current record (S*)** — The fastest verified speedup achieved on that task across saved evaluations and arena submissions (at least `1.00×`).
-- **Closest to best (%)** — Average of `100 × min(1, speedup / S*)` across all verified tasks (`100%` means the solver holds the record on every task; missing or failed tasks earn `0%`).
-- **Average speedup (×)** — Geometric mean of `max(1.00, speedup)` across all verified tasks.
+- **Log progress to S* (%)** — Average of `100 × max(0, min(1, ln(speedup) / ln(S*)))` across verified tasks. Any attempt at or slower than the baseline (`≤ 1.00×`) strictly earns `0%`; matching `S*` earns `100%`.
 
-**Thinking effort is ranked separately:** Because higher thinking budgets (`low` → `medium` → `high` → `xhigh` / `max`) spend far more compute and find deeper algorithms, the **Models** and **All-Time Records** boards treat each `(model, reasoning_effort)` configuration as its own row, with a toggle to collapse to the best effort tier per base model.
+**Hardware & thinking-effort discipline:**
+- All models in a controlled sweep should be timed on the **same locked single-thread CPU host** (recorded automatically in each report's `environment` metadata) so BLAS/SIMD microarchitecture differences do not skew comparisons.
+- Because higher thinking budgets (`low` → `medium` → `high` → `xhigh` / `max`) spend far more compute and find deeper algorithms, the **Models** and **All-Time Records** boards treat each `(model, reasoning_effort)` configuration as its own row, with a toggle to collapse to the best effort tier per base model.
 
 ## 2. Evaluate an agent with Harbor
 

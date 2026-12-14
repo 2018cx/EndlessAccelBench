@@ -234,9 +234,15 @@ def cmd_new(args: argparse.Namespace) -> int:
         "TIME_LIMIT_S = 20.0\n\n\n"
         "def generate(seed):\n"
         "    rng = np.random.default_rng(seed)\n"
-        "    # TODO: replace with your domain instance (~25 ms - 3000 ms batch baseline runtime)\n"
+        "    # TODO: public instance size (~15 ms - 3000 ms batch baseline runtime)\n"
         "    a = rng.standard_normal((256, 256))\n"
         "    b = rng.standard_normal(256)\n"
+        '    return {"A": a, "b": b}\n\n\n'
+        "def generate_holdout(seed):\n"
+        "    # Hidden OOD scale/conditioning (stripped from `/app/public_cases.py` to block fixed-step/shape tuning)\n"
+        "    rng = np.random.default_rng(seed)\n"
+        "    a = rng.standard_normal((384, 384))\n"
+        "    b = rng.standard_normal(384)\n"
         '    return {"A": a, "b": b}\n\n\n'
         "def verify(inp, out, ref_out):\n"
         "    # TODO: replace with strict mathematical certificate (never bare loose allclose!)\n"
@@ -280,10 +286,10 @@ def cmd_scores(args: argparse.Namespace) -> int:
     boards = snap["leaderboards"]
     print(f"{PROJECT_TITLE}")
     print(
-        f"Active Harbor tasks: {snap['counts']['active']}  |  Retired (saturated): {snap['counts']['retired']}  "
-        f"|  Tracks seeded: {snap['counts']['tracks_covered']}/{snap['counts']['tracks_total']}"
+        f"Suite: {snap.get('suite_version', 'v0.1')}  |  Active Harbor tasks: {snap['counts']['active']}  |  "
+        f"Retired (saturated): {snap['counts']['retired']}  |  Tracks seeded: {snap['counts']['tracks_covered']}/{snap['counts']['tracks_total']}"
     )
-    print("Metrics: Raw Speedup (x) over proposer's 1.00x baseline & Proximity (%) to Best-Known Limit\n")
+    print("Primary metric: Geomean Speedup (x) over 1.00x baseline  |  Companion: Log Progress (%) toward S* (<=1.00x = 0%)\n")
 
     blind_m = boards.get("blind_models") or []
     blind_h = boards.get("blind_harnesses") or []
@@ -293,8 +299,8 @@ def cmd_scores(args: argparse.Namespace) -> int:
         for idx, r in enumerate(blind_m, start=1):
             label = r.get("model_tier") or r["model"]
             print(
-                f"  {idx:2d}. {label:32s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"  {idx:2d}. {label:32s}  geomean={r['geomean_speedup']:6.2f}x  "
+                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
                 f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
             )
         print("\nControlled Blind Evaluation — Agent Harnesses Leaderboard")
@@ -302,15 +308,15 @@ def cmd_scores(args: argparse.Namespace) -> int:
             cfgs = ", ".join(r.get("configurations") or ())
             suffix = f"  [{cfgs}]" if cfgs else ""
             print(
-                f"  {idx:2d}. {r['harness']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"  {idx:2d}. {r['harness']:24s}  geomean={r['geomean_speedup']:6.2f}x  "
+                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
                 f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
             )
         print("\nControlled Blind Evaluation — Model x Harness Pairs")
         for idx, r in enumerate(blind_p, start=1):
             print(
-                f"  {idx:2d}. {r['pair']:44s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
+                f"  {idx:2d}. {r['pair']:44s}  geomean={r['geomean_speedup']:6.2f}x  "
+                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
             )
         print("")
 
@@ -318,8 +324,8 @@ def cmd_scores(args: argparse.Namespace) -> int:
     for idx, r in enumerate(boards["models"], start=1):
         label = r.get("model_tier") or r["model"]
         print(
-            f"  {idx:2d}. {label:32s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+            f"  {idx:2d}. {label:32s}  geomean={r['geomean_speedup']:6.2f}x  "
+            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
             f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
         )
 
@@ -328,16 +334,16 @@ def cmd_scores(args: argparse.Namespace) -> int:
         cfgs = ", ".join(r.get("configurations") or ())
         suffix = f"  [{cfgs}]" if cfgs else ""
         print(
-            f"  {idx:2d}. {r['harness']:24s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+            f"  {idx:2d}. {r['harness']:24s}  geomean={r['geomean_speedup']:6.2f}x  "
+            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
             f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
         )
 
     print("\nModel x Harness Pairs (by reasoning effort)")
     for idx, r in enumerate(boards["pairs"], start=1):
         print(
-            f"  {idx:2d}. {r['pair']:44s}  proximity={r['limit_proximity_pct']:5.1f}%  "
-            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
+            f"  {idx:2d}. {r['pair']:44s}  geomean={r['geomean_speedup']:6.2f}x  "
+            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
         )
 
     print("\nContributors (Task Proposers)")

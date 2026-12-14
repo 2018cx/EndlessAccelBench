@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eab.benchmark import load_benchmark_snapshot
+from eab.benchmark import load_benchmark_snapshot, log_progress_pct
 from eab.cli import main as cli_main
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.harbor import audit_tbs_quality_gates, parse_toml_simple
@@ -85,6 +85,9 @@ class TestEndlessAccelBench(unittest.TestCase):
         for code in bad_snippets:
             with self.assertRaises(ValueError):
                 lint_sandbox_ast(code, "attempt.py", ("solve",))
+        # Immutable `collections.namedtuple` is permitted for graph/combinatorial data structures
+        ok_nt = "from collections import namedtuple\ndef solve(x):\n    Edge = namedtuple('Edge', ['u', 'v'])\n    return Edge(1, 2).u\n"
+        lint_sandbox_ast(ok_nt, "attempt.py", ("solve",))
 
     def test_leaderboards_export_stripping_and_endless_retirement(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -194,14 +197,15 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn("benchmark.json", llms)
             self.assertIn('class="winner"', home)
             self.assertIn("6.098×", home)  # d8-anisotropic timing group
-            self.assertIn("0.899×", home)  # raw slowdown survives the geomean floor
+            # Regressions / <= 1.00x strictly earn 0.0% log-scale progress (never free linear credit)
+            self.assertIn("0.899×<small>0.0%</small>", home)
             pid = "decaying-causal-attention-v2"
             # The historical sweep at 53.875× exceeded the 52.51× arena reference.
             # Future runs can lift this limit again.
             limit = snap["task_limits"][pid]
             self.assertGreaterEqual(limit, 53.875)
             self.assertIn(f"{limit:.3f}×", home)
-            self.assertIn(f"30.876×<small>{100 * 30.876 / limit:.1f}%</small>", home)
+            self.assertIn(f"30.876×<small>{log_progress_pct(30.876, limit):.1f}%</small>", home)
             for task in snap["problems"]:
                 folder = out / task["dir"]
                 for src in ("task.toml", "README.md", "instruction.md", "environment/baseline.py", "tests/task.py"):
@@ -387,6 +391,49 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn('data-tier="xhigh">xhigh</span>', home)
             self.assertIn('data-tier="high">high</span>', home)
             self.assertIn('data-tier="standard">medium</span>', home)
+
+    def test_log_progress_zero_floor_and_ood_holdout_stripping(self) -> None:
+        # 1. Slowdowns and untouched 1.00x baselines strictly earn 0% log progress
+        self.assertEqual(log_progress_pct(0.0, 10.0), 0.0)
+        self.assertEqual(log_progress_pct(0.899, 8.041), 0.0)
+        self.assertEqual(log_progress_pct(1.0, 2.0), 0.0)
+        self.assertAlmostEqual(log_progress_pct(4.0, 16.0), 50.0, places=3)
+        self.assertEqual(log_progress_pct(16.0, 16.0), 100.0)
+
+        # 2. `eab new` scaffolds `generate_holdout`, strips it from `/app/public_cases.py`,
+        #    and verifies candidate solvers on the hidden OOD holdout shape
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copyfile(REPO_ROOT / "eab.json", root / "eab.json")
+            with patch("eab.cli._find_repo_root", return_value=root):
+                rc = cli_main([
+                    "new", "ood-holdout-test", "--track", "linear-algebra-pde",
+                    "--certificate", "operator-invariant", "--proposer", "@jweihe",
+                ])
+            self.assertEqual(rc, 0)
+            tdir = root / "tasks" / "ood-holdout-test"
+            task_py = (tdir / "tests" / "task.py").read_text(encoding="utf-8")
+            pub_py = (tdir / "environment" / "public_cases.py").read_text(encoding="utf-8")
+            self.assertIn("def generate_holdout(", task_py)
+            self.assertNotIn("generate_holdout", pub_py)
+            for rel in ("task.toml", "instruction.md", "README.md", "environment/baseline.py", "tests/baseline_ref.py", "tests/task.py"):
+                p = tdir / rel
+                p.write_text(p.read_text(encoding="utf-8").replace("TODO", "Completed"), encoding="utf-8")
+
+            # A solver hardcoded only for public shape (256) must fail hidden OOD holdout (384)
+            rec = load_problem(tdir)
+            val = validate_problem(rec, run_bench=True, min_baseline_batch_s=0.0)
+            self.assertTrue(val["holdout_ood"])
+            from eab.problem import evaluate_solution
+            overfit_sol = (
+                "import numpy as np\n"
+                "def solve(inp):\n"
+                "    if inp['A'].shape[0] != 256:\n"
+                "        return np.zeros_like(inp['b'])\n"
+                "    return np.linalg.solve(inp['A'], inp['b'])\n"
+            )
+            ev_bad = evaluate_solution(rec, overfit_sol, "overfit.py", min_step=0.0)
+            self.assertFalse(ev_bad["certificate_passed"])
 
 
 if __name__ == "__main__":

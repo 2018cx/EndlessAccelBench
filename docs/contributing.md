@@ -16,7 +16,7 @@ Running `eab new` generates the Harbor container scaffold (`Dockerfile`, `solve.
    - Defines `def solve(inp): ...` using normal, idiomatic vectorized `NumPy / SciPy`.
    - Total single-thread runtime across test cases should be **`15 ms – 10 s`**.
 2. **Input generator & math check (`tests/task.py`)**
-   - `generate(seed)` builds deterministic test inputs.
+   - `generate(seed)` builds public test inputs; define `generate_holdout(seed)` (or `generate_holdout_group`) with **larger sizes or tighter conditioning** so agents cannot overfit fixed iteration counts or hardcoded tile shapes on `public_cases.py` (`generate_holdout*` is stripped automatically from `/app/public_cases.py`).
    - `verify(inp, out, ref_out) -> bool` checks a strict mathematical condition — such as a primal-dual gap (`primal-dual-gap`), exact LP conservation and slackness (`exact-lp-slackness`), KKT residual (`kkt-implicit-residual`), operator/algebraic invariant (`operator-invariant`), or high-precision reference (`arbitrary-precision-oracle`).
    - Loose `np.allclose(out, ref_out)` is rejected automatically.
 3. **Problem description (`instruction.md` & `README.md`)**

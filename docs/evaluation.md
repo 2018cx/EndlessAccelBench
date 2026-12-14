@@ -1,24 +1,20 @@
-# Evaluating All Models & All Agent Harnesses
+# Evaluating models and agent harnesses
 
-EndlessAccelBench separates **Model capability** from **Agent Harness capability** using raw single-thread **Speedup (`×`)** over each task's `1.00×` `baseline.py` and **Proximity to Best-Known Limit (`%`)**.
+Run an agent in Harbor or submit model responses directly through the minimal scaffold. Both routes time a candidate against the proposer's locked `baseline.py` on one CPU thread.
 
----
+## 1. Metrics
 
-## 1. Metrics (No `log2` Doublings)
+- **Raw speedup (×)** is the median ratio of baseline time to solution time over interleaved cold-module trials on hidden cases. For stratified tasks, the smallest of the pooled and individual timing-group medians determines the result. A failed mathematical certificate earns 0.00×.
+- **Best-known limit (S*)** is the maximum of 1.00× and all certified arena and saved evaluation results on that task. A later run can raise this limit.
+- **Proximity to best-known limit (%)** is `100 × min(1, speedup / S*)` averaged over all verified tasks. Missing and failed attempts receive 0%.
+- **Geometric-mean speedup (×)** uses `max(1, speedup)` on each verified task. Missing and failed attempts count as 1.00×.
+- **Limits held** counts verified tasks where an entry matches S* above 1.00×. Ties count for each holder.
 
-For each active task $p \in \mathcal{P}_{\text{active}}$ with locked baseline runtime $T_{\text{base}, p}$ and current best-known verified speedup limit $S^\star_p \ge 1.0$:
+The controlled blind boards use the best certified saved result per task for each model or harness. The matrix displays individual runs, including slowdowns. The all-time arena also includes maintained solution records. Rankings use proximity, then geometric-mean speedup, limits held and peak speedup.
 
-- **Task Effective Speedup ($S_p$)**: paired cold-module interleaved median $T_{\text{base}, p} / T_{\text{sol}, p}$ on hidden holdout seeds (or $\min(\text{pooled median}, \min_{g \in \text{TIMING\_GROUPS}} \text{median}_g)$ when stratified groups are defined). Any submission that fails the mathematical certificate `verify()` receives $S_p = 0.0\times$.
-- **Proximity to Best-Known Limit (%)**:
-  $$\text{Proximity}_p = 100 \times \min\!\left(1.0,\; \frac{S_p}{S^\star_p}\right)$$
-  averaged across all active tasks, measuring **which Model or Agent Harness gets closest to the frontier speedup limit**.
-- **Benchmark Geometric-Mean Speedup (`×`)**: geometric mean of $\max(1.0, S_p)$ across all active tasks (unattempted or failed tasks receive no speedup credit above `1.00×`).
+## 2. Agent track with Harbor
 
----
-
-## 2. Agent Track: Native Harbor Container Evaluation
-
-Because every task in `tasks/<id>/` conforms to Harbor `1.0`, you can evaluate any Harbor-supported Agent Harness (`codex`, `claude-code`, `gemini-cli`, `openhands`, `aider`, `terminus-2`, or custom agents) directly:
+Install Harbor separately and configure your agent credentials. From the repository root, export the active tasks, run the agent in Docker and import the resulting job. Replace `<timestamp>` with the job directory name.
 
 ```bash
 # Export an active-only, oracle-stripped Harbor task suite
@@ -37,7 +33,7 @@ eab import-harbor jobs/<timestamp> \
 
 ---
 
-## 3. Model Track: Standardized Minimal Scaffold (`eab export` + `eab eval`)
+## 3. Model track with the minimal scaffold
 
 To compare base or reasoning models apples-to-apples without heavy agentic tooling:
 

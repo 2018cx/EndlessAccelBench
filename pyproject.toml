@@ -26,4 +26,4 @@ eab = "eab.cli:main"
 include = ["eab*"]
 
 [tool.setuptools.package-data]
-eab = ["registry.json"]
+eab = ["registry.json", "static/*"]

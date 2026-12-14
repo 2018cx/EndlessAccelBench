@@ -15,11 +15,11 @@ To propose a new task, you only need to provide a clean, self-contained Harbor t
 2. **Instance Generator & Mathematical Certificate (`tests/task.py`)**:
    - `generate(seed)` or stratified `TIMING_GROUPS` + `generate_group(seed, group, index)`.
    - `verify(inp, out, ref_out) -> bool` checking an objective **mathematical certificate**:
-     - `primal-dual-gap`: closed-form convex / Fenchel–Rockafellar duality gap $\le \varepsilon$;
+     - `primal-dual-gap`: closed-form convex / Fenchel–Rockafellar duality gap ≤ ε;
      - `exact-lp-slackness`: exact rational / integer flow conservation + complementary slackness;
      - `kkt-implicit-residual`: nonlinear equilibrium + linearized KKT residual bounds;
      - `arbitrary-precision-oracle`: out-of-clock `Decimal` / exact arithmetic reference check;
-     - `operator-invariant`: exact algebraic operator residual, conservation law, or uniform $\ell_\infty \le 10^{-9}$ identity.
+     - `operator-invariant`: exact algebraic operator residual, conservation law, or uniform ℓ∞ ≤ 10⁻⁹ identity.
    - Bare loose `np.allclose(out, ref_out)` is automatically rejected by `eab check`.
 3. **Clear Agent Prompt (`instruction.md`) & Scientific Documentation (`README.md`)**:
    - `instruction.md` states the mathematical contract upfront without giving away a step-by-step recipe.

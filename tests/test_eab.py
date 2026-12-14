@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from eab.benchmark import load_benchmark_snapshot
 from eab.cli import main as cli_main
@@ -35,17 +37,11 @@ class TestEndlessAccelBench(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copyfile(REPO_ROOT / "eab.json", root / "eab.json")
-            rc = cli_main([
-                "new",
-                "sample-pde-task",
-                "--track",
-                "linear-algebra-pde",
-                "--certificate",
-                "operator-invariant",
-                "--proposer",
-                "@jweihe",
-            ])
-            # `eab new` writes under `_find_repo_root()`; test directly on a copied task folder instead
+            with patch("eab.cli._find_repo_root", return_value=root):
+                rc = cli_main([
+                    "new", "sample-pde-task", "--track", "linear-algebra-pde",
+                    "--certificate", "operator-invariant", "--proposer", "@jweihe",
+                ])
             tdir = root / "tasks" / "copied-task"
             shutil.copytree(REPO_ROOT / "tasks" / "certified-asymmetric-uot", tdir)
 
@@ -74,10 +70,6 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertTrue(any("allclose" in x for x in issues3))
             self.assertTrue(any("network" in x for x in issues3))
 
-            # Clean up if `eab new` touched REPO_ROOT
-            accidental = REPO_ROOT / "tasks" / "sample-pde-task"
-            if accidental.exists():
-                shutil.rmtree(accidental)
             self.assertEqual(rc, 0)
 
     def test_ast_sandbox_blocks_escapes_and_caching(self) -> None:
@@ -145,6 +137,95 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn("Agent Harnesses", html_text)
             self.assertIn("Retired / Saturated Archive", html_text)
             self.assertTrue((site_dir / "benchmark.json").is_file())
+
+    def test_site_navigation_metrics_and_mirrors(self) -> None:
+        class Page(HTMLParser):
+            def __init__(self, path):
+                super().__init__()
+                self.ids = []
+                self.refs = []
+                self.feed(path.read_text(encoding="utf-8"))
+                self.close()
+
+            def handle_starttag(self, tag, attrs):
+                for key, value in attrs:
+                    if key == "id":
+                        self.ids.append(value)
+                    elif key in ("href", "src"):
+                        self.refs.append(value)
+                    elif key in ("aria-controls", "aria-labelledby"):
+                        self.refs.append("#" + value)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp).resolve()
+            home = build_site(REPO_ROOT, out).read_text(encoding="utf-8")
+            docs = (out / "docs/index.html").read_text(encoding="utf-8")
+            people = (out / "contributors/index.html").read_text(encoding="utf-8")
+            pages = {path: Page(path) for path in out.rglob("*.html")}
+            self.assertEqual(len(pages), 3)
+            for path, page in pages.items():
+                self.assertEqual(len(page.ids), len(set(page.ids)))
+                for ref in page.refs:
+                    if ref.startswith("https://"):
+                        continue
+                    target, _, fragment = ref.partition("#")
+                    dest = (path.parent / target).resolve() if target else path
+                    if dest.is_dir():
+                        dest /= "index.html"
+                    self.assertTrue(dest.is_file(), ref)
+                    if fragment:
+                        self.assertIn(fragment, pages[dest].ids, ref)
+            self.assertNotIn("<text", (out / "mark.svg").read_text(encoding="utf-8"))
+            self.assertIn("<strong>Raw speedup (×)</strong>", docs)
+            self.assertIn("eab retire &lt;task-id&gt;", docs)
+            for slug in ("contributing", "evaluation", "lifecycle"):
+                self.assertIn(f'<article id="{slug}">', docs)
+            for heading in ("Task Proposers", "Limit Holders", "5 TBS-inspired gates",
+                            "6 red-team probes", "Technical Report co-authorship"):
+                self.assertIn(heading, people)
+            for key in ("models", "harnesses", "matrix", "arena", "contributors"):
+                self.assertIn(f'id="panel-board-{key}"', home)
+            for key in ("track", "tier", "certificate", "pool"):
+                self.assertIn(f'data-filter="{key}"', home)
+            snap = json.loads((out / "benchmark.json").read_text(encoding="utf-8"))
+            llms = (out / "llms.txt").read_text(encoding="utf-8")
+            self.assertIn(snap["canary"], llms)
+            self.assertIn("benchmark.json", llms)
+            self.assertIn('class="winner"', home)
+            self.assertIn("6.098×", home)  # d8-anisotropic timing group
+            self.assertIn("0.899×", home)  # raw slowdown survives the geomean floor
+            pid = "decaying-causal-attention-v2"
+            # The historical sweep at 53.875× exceeded the 52.51× arena reference.
+            # Future runs can lift this limit again.
+            limit = snap["task_limits"][pid]
+            self.assertGreaterEqual(limit, 53.875)
+            self.assertIn(f"{limit:.3f}×", home)
+            self.assertIn(f"30.876×<small>{100 * 30.876 / limit:.1f}%</small>", home)
+            for task in snap["problems"]:
+                folder = out / task["dir"]
+                for src in ("task.toml", "README.md", "instruction.md", "environment/baseline.py", "tests/task.py"):
+                    name = Path(src).name
+                    self.assertEqual((REPO_ROOT / task["dir"] / src).read_bytes(), (folder / name).read_bytes())
+                    self.assertIn(f'{task["dir"]}/{name}', llms)
+                self.assertFalse((folder / "solution.py").exists())
+
+    def test_site_empty_blind_board_and_escaped_content(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pid = "certified-asymmetric-uot"
+            shutil.copytree(REPO_ROOT / "tasks" / pid, root / "tasks" / pid)
+            shutil.copytree(REPO_ROOT / "docs", root / "docs")
+            payload = "</code><script>alert(123)</script>"
+            with (root / "tasks" / pid / "instruction.md").open("a", encoding="utf-8") as f:
+                f.write(payload)
+            with (root / "docs" / "evaluation.md").open("a", encoding="utf-8") as f:
+                f.write(payload)
+            out = root / "site"
+            html = build_site(root, out).read_text(encoding="utf-8")
+            self.assertIn("No results recorded yet.", html)
+            for text in (html, (out / "docs/index.html").read_text(encoding="utf-8")):
+                self.assertNotIn(payload, text)
+                self.assertIn("&lt;script&gt;alert(123)&lt;/script&gt;", text)
 
     def test_harbor_job_import_and_eval_grading(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -250,6 +331,10 @@ class TestEndlessAccelBench(unittest.TestCase):
             manifest = export_release(work, rel_dir)
             self.assertEqual(manifest["active_exported"], 5)
             self.assertFalse((rel_dir / "tasks" / "community-staging-task").exists())
+
+            html = build_site(work, Path(tmp) / "site").read_text(encoding="utf-8")
+            self.assertIn('data-pool="staging"', html)
+            self.assertIn('id="task-community-staging-task"', html)
 
             # Promote to `verified`
             life_path = work / "maintainers" / "lifecycle.json"

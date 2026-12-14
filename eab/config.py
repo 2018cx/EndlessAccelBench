@@ -34,7 +34,7 @@ DIFFICULTY_TIERS: Dict[str, str] = {
 DEFAULT_CONFIG: Dict[str, Any] = {
     "maintainers": ["@jweihe"],
     "admission": {
-        "min_baseline_batch_ms": 25.0,
+        "min_baseline_batch_ms": 15.0,
         "max_baseline_batch_ms": 10000.0,
         "min_first_record_speedup": 1.2,
         "min_incumbent_gain": 1.1,

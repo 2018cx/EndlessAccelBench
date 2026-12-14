@@ -1,393 +1,390 @@
-"""Static website & JSON API generator (`eab site`) for EndlessAccelBench."""
+"""Build the static, Harbor-native EndlessAccelBench website with the standard library."""
 
 from __future__ import annotations
 
-import html
+from dataclasses import dataclass
+from html import escape
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+import re
+import shutil
+from typing import Any, Dict, List, Optional
 
 from eab.benchmark import load_benchmark_snapshot
-from eab.site_theme import FAVICON_TAGS, LOGO_SVG, SITE_CSS
+from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS
+from eab.docs_site import contributors, documentation, inline
+from eab.site_theme import HOME, REPO, STATIC, command, icon, orbit, page, tabs
+
+Row = Dict[str, Any]
+ARTIFACTS = ("instruction.md", "task.toml", "environment/baseline.py", "tests/task.py", "README.md")
+HARBOR = "harbor run -p {path} -a codex -m openai/gpt-6.3-astra"
+TRACKS = {
+    "sequence-matrix-kernels": "Matrix kernels",
+    "convex-optimal-transport": "Convex & OT",
+    "graph-combinatorial": "Graphs",
+    "linear-algebra-pde": "Linear algebra & PDE",
+    "signal-statistics": "Signal & statistics",
+    "algebra-geometry-coding": "Algebra & geometry",
+}
+CERTS = {
+    "primal-dual-gap": "Primal-dual gap",
+    "exact-lp-slackness": "Exact LP slackness",
+    "kkt-implicit-residual": "KKT residual",
+    "arbitrary-precision-oracle": "High-precision oracle",
+    "operator-invariant": "Operator invariant",
+}
 
 
-def _esc(val: Any) -> str:
-    return html.escape(str(val if val is not None else ""))
+@dataclass
+class Run:
+    label: str
+    model: str
+    results: Dict[str, Row]
 
 
-def _render_models_table(rows: List[Dict[str, Any]]) -> str:
-    if not rows:
-        return '<p class="sec-sub">No model runs recorded yet.</p>'
+def _runs(snap: Row) -> List[Run]:
+    # Keep repeat sweeps separate, even when their model, harness and effort match.
+    order = {(r["model"], r["harness"]): i for i, r in enumerate(snap["leaderboards"]["blind_pairs"])}
+    runs = []
+    seen = {}
+    for ev in sorted(snap["evaluations"], key=lambda e: order.get((e.get("model"), e.get("harness")), len(order))):
+        model = ev.get("model") or "Undisclosed"
+        harness = ev.get("harness") or "Unspecified"
+        label = " · ".join(filter(None, (harness, ev.get("reasoning_effort"))))
+        key = (model, label)
+        seen[key] = seen.get(key, 0) + 1
+        if seen[key] > 1:
+            label += f" · run {seen[key]}"
+        runs.append(Run(label, model, {r["id"]: r for r in ev["results"] if r.get("id")}))
+    return runs
+
+
+def _speed(result: Optional[Row]) -> float:
+    return float(result.get("effective_speedup") or 0) if result and result.get("certificate_passed") else 0.0
+
+
+def _limit(task: Row, runs: List[Run]) -> float:
+    # Match _build_entity_boards. The canonical CI record can trail a newer blind sweep.
+    return max([task["best_known_speedup"]] + [round(_speed(r.results.get(task["id"])), 3) for r in runs])
+
+
+def _hero(snap: Row, peak: float) -> str:
+    counts, boards = snap["counts"], snap["leaderboards"]
+    stats = [
+        (counts["active"], "Verified tasks"), (len(boards["blind_models"]), "Models"),
+        (len(boards["blind_harnesses"]), "Harnesses"),
+        (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
+    ]
+    stages = [
+        ("baseline", "Clean baseline", "1.00× reference"),
+        ("certificate", "Math certificate", "6 red-team probes"),
+        ("staging", "Staging pool", "Calibrate difficulty"),
+        ("verified", "Verified benchmark", "Rank agents"),
+        ("retired", "Retire at saturation", "Archive results"),
+    ]
+    flow = "".join(
+        f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
+        for symbol, title, caption in stages
+    )
+    values = "".join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for value, label in stats)
+    harbor_run = HARBOR.format(path="_export/tasks").replace(" -m ", " \\\n  -m ")
+    quick = tabs("quick", "Quickstart", [
+        ("harbor", "Harbor", command("eab export --out _export\n" + harbor_run)),
+        ("local", "Local CLI", command('pip install -e ".[science]"\neab scores')),
+    ])
+    return f"""
+    <div class="hero">
+      <div>
+        <p class="kicker">Halley-Lab <span>/</span> Harbor format <span>/</span> v{escape(snap['version'])}</p>
+        <h1>Endless<em>Accel</em>Bench</h1>
+        <p class="subtitle">Certified algorithmic acceleration for AI agents</p>
+        <p class="intro">How much faster can an agent make a single-threaded algorithm?
+        Mathematical certificates guard correctness. We measure raw speedup (×) over a clean baseline and retire tasks when gains plateau.</p>
+        <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
+        <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
+        <dl class="stats">{values}</dl>
+      </div>
+      <div>{orbit(peak)}<div class="terminal">{quick}</div></div>
+    </div>
+    <a class="flow" href="docs/#lifecycle" title="Task lifecycle and dynamic saturation retirement"><ol>{flow}</ol></a>"""
+
+
+def _table(headers: List[str], body: List[str], caption: str, *, sortable: bool = False) -> str:
+    if not body:
+        return '<p class="note">No results recorded yet.</p>'
+    cols = []
+    for i, heading in enumerate(headers):
+        if sortable and i != 1:
+            heading = f'<button class="sort">{heading}{icon("sort")}</button>'
+        cols.append(f'<th scope="col">{heading}</th>')
+    return (
+        f'<div class="scroll" role="region" aria-label="{escape(caption)}" tabindex="0"><table>'
+        f'<thead><tr>{"".join(cols)}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+    )
+
+
+def _bar(value: float) -> str:
+    return f'<span class="rail"><span style="width:{min(100, max(0, value)):.2f}%"></span></span>'
+
+
+def _ranking(rows: List[Row], kind: str) -> str:
     body = []
-    for idx, r in enumerate(rows, start=1):
+    for i, r in enumerate(rows, 1):
+        if kind == "Agent harness":
+            name = escape(r["label"])
+        else:
+            name = escape(r["model"])
+            if kind == "Model × Harness":
+                name += f'<small>{escape(r["harness"])}</small>'
         pct = r["limit_proximity_pct"]
         body.append(
-            "<tr>"
-            f'<td class="num">{idx}</td>'
-            f'<td><code>{_esc(r["model"])}</code></td>'
-            f'<td class="num"><div class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:{min(100.0, pct):.1f}%"></div></div><span>{pct:.1f}%</span></div></td>'
-            f'<td class="num"><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
-            f'<td class="num">{r["attempted_geomean_speedup"]:.2f}×</td>'
-            f'<td class="num">{r["peak_speedup"]:.2f}×</td>'
-            f'<td class="num">{r["limits_held"]}</td>'
-            f'<td class="num">{r["tasks_accelerated"]}/{r["tasks_total"]}</td>'
-            "</tr>"
+            f'<tr><td>{i:02}</td><th scope="row">{name}</th>'
+            f'<td><div class="proximity">{_bar(pct)}{pct:.1f}%</div></td>'
+            f'<td><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
+            f'<td>{r["peak_speedup"]:.2f}×</td><td>{r["limits_held"]}</td>'
+            f'<td>{r["tasks_accelerated"]}/{r["tasks_total"]}</td></tr>'
         )
-    return (
-        '<div class="table-wrap"><table><thead><tr>'
-        '<th class="num">#</th><th>Model</th><th class="num">Proximity to Limit</th>'
-        '<th class="num">Benchmark Geomean</th><th class="num">Attempted Geomean</th>'
-        '<th class="num">Peak Speedup</th><th class="num">Limits Held</th><th class="num">Tasks &gt;1×</th>'
-        f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+    table = _table(["Rank", kind, "Proximity to limit", "Geomean", "Peak", "Limits held", "Tasks &gt;1×"],
+                   body, kind + " ranking", sortable=True)
+    return table + (
+        '<p class="fine">Ranked by average proximity to the best-known limit (S*), then geometric-mean speedup. '
+        'Missing or failed attempts earn 0% proximity. Geometric means use a 1.00× floor.</p>'
     )
 
 
-def _render_harnesses_table(rows: List[Dict[str, Any]]) -> str:
-    if not rows:
-        return '<p class="sec-sub">No agent harness runs recorded yet.</p>'
+def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str:
+    headers = ["Verified task", "Baseline"] + [
+        f'{escape(run.model)}<small>{escape(run.label)}</small>' for run in runs
+    ] + ["Limit S*"]
     body = []
-    for idx, r in enumerate(rows, start=1):
-        pct = r["limit_proximity_pct"]
+    for task in active:
+        pid = task["id"]
+        limit = limits[pid]
+        best = max((_speed(run.results.get(pid)) for run in runs), default=0)
+        cells = []
+        for run in runs:
+            result = run.results.get(pid)
+            speed = _speed(result)
+            winner = ' class="winner"' if speed and speed == best else ""
+            cell = "—"
+            if result:
+                pct = min(100, 100 * speed / limit)
+                cell = f'{speed:.3f}×<small>{pct:.1f}%</small>' if speed else '0.000×<small>0.0% · Failed</small>'
+                if winner:
+                    cell += '<span class="sr-only">Fastest blind run</span>'
+            cells.append(f'<td{winner}>{cell}</td>')
         body.append(
-            "<tr>"
-            f'<td class="num">{idx}</td>'
-            f'<td><strong>{_esc(r["label"])}</strong> <span class="sec-sub">(<code>{_esc(r["harness"])}</code>)</span></td>'
-            f'<td class="num"><div class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:{min(100.0, pct):.1f}%"></div></div><span>{pct:.1f}%</span></div></td>'
-            f'<td class="num"><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
-            f'<td class="num">{r["attempted_geomean_speedup"]:.2f}×</td>'
-            f'<td class="num">{r["peak_speedup"]:.2f}×</td>'
-            f'<td class="num">{r["limits_held"]}</td>'
-            f'<td class="num">{r["tasks_accelerated"]}/{r["tasks_total"]}</td>'
-            "</tr>"
+            f'<tr><th scope="row"><a href="#task-{pid}">{pid}</a></th><td>1.00×</td>'
+            f'{"".join(cells)}<td><strong>{limit:.3f}×</strong></td></tr>'
         )
     return (
-        '<div class="table-wrap"><table><thead><tr>'
-        '<th class="num">#</th><th>Agent Harness</th><th class="num">Proximity to Limit</th>'
-        '<th class="num">Benchmark Geomean</th><th class="num">Attempted Geomean</th>'
-        '<th class="num">Peak Speedup</th><th class="num">Limits Held</th><th class="num">Tasks &gt;1×</th>'
-        f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+        '<p class="note"><b>Per-task matrix</b> · Each cell shows raw speedup and proximity to S*. '
+        'Highlighted cells mark the fastest blind run per task. A dash indicates no attempt.</p>'
+        '<div class="matrix">' + _table(headers, body, "Model × Harness per-task matrix") + "</div>"
     )
 
 
-def _render_pairs_table(rows: List[Dict[str, Any]]) -> str:
-    if not rows:
-        return '<p class="sec-sub">No (Harness × Model) pair runs recorded yet.</p>'
-    body = []
-    for idx, r in enumerate(rows, start=1):
-        pct = r["limit_proximity_pct"]
-        body.append(
-            "<tr>"
-            f'<td class="num">{idx}</td>'
-            f'<td><code>{_esc(r["harness"])}</code></td>'
-            f'<td><code>{_esc(r["model"])}</code></td>'
-            f'<td class="num"><div class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:{min(100.0, pct):.1f}%"></div></div><span>{pct:.1f}%</span></div></td>'
-            f'<td class="num"><strong>{r["geomean_speedup"]:.2f}×</strong></td>'
-            f'<td class="num">{r["peak_speedup"]:.2f}×</td>'
-            f'<td class="num">{r["limits_held"]}</td>'
-            f'<td class="num">{r["tasks_accelerated"]}/{r["tasks_total"]}</td>'
-            "</tr>"
-        )
+def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -> str:
+    boards = snap["leaderboards"]
+    entries = [
+        ("models", icon("model") + "Models", '<p class="note">Controlled blind models · Best certified result per task across harnesses.</p>'
+         + _ranking(boards["blind_models"], "Model")),
+        ("harnesses", icon("harness") + "Agent Harnesses", '<p class="note">Controlled blind agent harnesses · Best certified result per task across models.</p>'
+         + _ranking(boards["blind_harnesses"], "Agent harness")),
+        ("matrix", icon("matrix") + "Model × Harness", _matrix(snap["active_problems"], runs, limits)),
+        ("arena", icon("arena") + "All-Time Arena Limits", '<p class="note">Historical arena submissions and saved evaluations on verified tasks. Shared solutions credit each recorded pair.</p>'
+         + _ranking(boards["pairs"], "Model × Harness")),
+        ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">Contribution guide →</a>'),
+    ]
+    return f"""<section id="leaderboards" class="section">
+      <div class="heading"><h2>Leaderboards</h2><a class="link" href="docs/#evaluation">How scoring works {icon("arrow")}</a></div>
+      {tabs("board", "Leaderboards", entries)}
+    </section>"""
+
+
+def _people(boards: Row) -> str:
+    proposals = [
+        f'<tr><th scope="row">{escape(r["proposer"])}<small>{escape(r["affiliation"])}</small></th>'
+        f'<td>{r["active_problems"]}</td><td>{len(r["tracks"])}</td><td>{r["total_problems"]}</td></tr>'
+        for r in boards["proposers"]
+    ]
+    solvers = [
+        f'<tr><th scope="row">{escape(r["solver"])}</th><td>{r["limits_held"]}</td>'
+        f'<td>{r["limit_proximity_pct"]:.1f}%</td><td>{r["geomean_speedup"]:.2f}×</td></tr>'
+        for r in boards["solvers"]
+    ]
     return (
-        '<div class="table-wrap"><table><thead><tr>'
-        '<th class="num">#</th><th>Harness</th><th>Model</th><th class="num">Proximity to Limit</th>'
-        '<th class="num">Benchmark Geomean</th><th class="num">Peak Speedup</th>'
-        '<th class="num">Limits Held</th><th class="num">Tasks &gt;1×</th>'
-        f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+        '<div class="duo"><div><h3>Task Proposers</h3>'
+        + _table(["Proposer", "Verified", "Tracks", "Total"], proposals, "Proposers")
+        + '</div><div><h3>Limit Holders</h3>'
+        + _table(["Solver", "Limits held", "Proximity", "Geomean"], solvers, "Arena contributors")
+        + '</div></div><p class="note">Solver credits follow named arena submissions. Blind runs can also set limits.</p>'
     )
 
 
-def _render_contributors_table(proposers: List[Dict[str, Any]], solvers: List[Dict[str, Any]]) -> str:
-    p_rows = []
-    for idx, p in enumerate(proposers, start=1):
-        aff = f' <span class="sec-sub">({_esc(p["affiliation"])})</span>' if p.get("affiliation") else ""
-        p_rows.append(
-            "<tr>"
-            f'<td class="num">{idx}</td>'
-            f'<td><strong>{_esc(p["proposer"])}</strong>{aff}</td>'
-            f'<td class="num">{p["active_problems"]}</td>'
-            f'<td class="num">{len(p["tracks"])}</td>'
-            f'<td class="num">{p["max_unlocked_speedup"]:.2f}×</td>'
-            "</tr>"
+def _comparison(task: Row, runs: List[Run], limit: float) -> str:
+    def bar(label: str, value: float, kind: str) -> str:
+        formatted = f"{value:.2f}" if kind == "reference" else f"{value:.3f}"
+        return (f'<div class="result {kind}"><span>{label}</span>{_bar(value / limit * 100)}'
+                f'<b>{formatted}×</b></div>')
+
+    bars = [bar("Clean baseline", 1, "reference")]
+    timings = []
+    groups = task["timing_groups"]
+
+    def timing(label: str, r: Row) -> None:
+        cells = []
+        for key in ("baseline_ms", "solution_ms", "pooled_speedup"):
+            val = r.get(key)
+            cells.append("—" if val is None else f"{val:.3f}×" if key == "pooled_speedup" else f"{val:.2f}")
+        for group in groups:
+            val = r.get("group_speedups", {}).get(group)
+            if val is None:
+                val = r.get("timing_groups", {}).get(group, {}).get("speedup")
+            cells.append("—" if val is None else f"{val:.3f}×")
+        cols = "".join(f"<td>{value}</td>" for value in cells)
+        timings.append(f'<tr><th scope="row">{label}</th>{cols}</tr>')
+
+    for run in runs:
+        result = run.results.get(task["id"])
+        if result:
+            label = f'{escape(run.model)}<small>{escape(run.label)}</small>'
+            bars.append(bar(label, _speed(result), "blind"))
+            timing(label, result)
+    bars.append(bar("Best-known limit S*", limit, "best"))
+    leader = task["leader"]
+    record = ""
+    if leader:
+        timing("Arena record", leader)
+        record = (
+            f'<p><b>Arena record · {leader["effective_speedup"]:.3f}×</b> by {escape(leader["solver"])}. '
+            f'{escape(leader["method"])}</p>'
         )
-    s_rows = []
-    for idx, s in enumerate(solvers, start=1):
-        agents = ", ".join(s.get("agents", ())[:2])
-        s_rows.append(
-            "<tr>"
-            f'<td class="num">{idx}</td>'
-            f'<td><strong>{_esc(s["solver"])}</strong></td>'
-            f'<td class="num">{s["limits_held"]}</td>'
-            f'<td class="num">{s["limit_proximity_pct"]:.1f}%</td>'
-            f'<td class="num"><strong>{s["geomean_speedup"]:.2f}×</strong></td>'
-            f'<td class="num">{s["peak_speedup"]:.2f}×</td>'
-            f'<td><span class="sec-sub">{_esc(agents)}</span></td>'
-            "</tr>"
+    table = _table(["Run", "Baseline (ms)", "Solution (ms)", "Pooled"] + [escape(g) for g in groups],
+                   timings, "Timing groups and median batch times for " + task["id"])
+    group_note = ("Effective speedup is the minimum of the pooled and individual group medians." if groups
+                  else "This task uses a single pooled median.")
+    certificate = re.search(r"^## Mathematical Certificate\s*(.*?)(?=^## |\Z)", task["statement"], re.M | re.S)
+    detail = inline(certificate.group(1).strip()) if certificate else escape(task["certificate_label"])
+    return f"""<div class="duo">
+      <div><h3>Speedup by run</h3>{"".join(bars)}</div>
+      <div class="certificate"><h3>Mathematical certificate</h3><p>{detail}</p>{record}
+      <a class="link" href="tasks/{task["id"]}/README.md">Read the task README {icon("out")}</a></div></div>
+      <details class="timing"><summary>Timing groups · {task["cases"]} cases · {task["rounds"]} rounds {icon("plus")}</summary>
+      <p class="note">{group_note} Times are paired within each run. A dash means the measurement is unavailable.</p>
+      {table}</details>"""
+
+
+def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
+    pid, track, cert = task["id"], task["track"], task["certificate"]
+    pool, tier = task["pool"], task["tier"]
+    tags = [pool.title(), tier.replace("-", " ").title(), TRACKS.get(track, track), CERTS.get(cert, cert)]
+    badges = "".join(f'<span>{escape(tag)}</span>' for tag in tags)
+    files = []
+    for i, artifact in enumerate(ARTIFACTS[:-1]):
+        name = Path(artifact).name
+        code = escape((folder / name).read_text(encoding="utf-8"))
+        files.append((str(i), artifact, f'<a class="raw link" href="tasks/{pid}/{name}">Raw {name} {icon("out")}</a>'
+                      f'<pre class="source" tabindex="0"><code>{code}</code></pre>'))
+    retirement = ""
+    if pool == "retired":
+        retirement = f'<p class="note">Retired / Saturated Archive · {escape(task["retired_reason"])}</p>'
+    search = " ".join(str(task[k]) for k in (
+        "title", "id", "description", "proposer", "track_label", "track", "field", "certificate", "certificate_label"
+    ))
+    return f"""<details class="task" id="task-{pid}" data-search="{escape(search)}" data-track="{escape(track)}"
+      data-certificate="{escape(cert)}" data-tier="{escape(tier)}" data-pool="{escape(pool)}">
+    <summary>
+      <span><span class="tags">{badges}</span><strong>{escape(task["title"])}</strong>
+      <span class="meta">{pid} · {escape(task["proposer"])}</span></span>
+      <span class="metric"><b>{limit:.3f}×</b><small>Best-known limit</small></span>{icon("plus")}
+    </summary>
+    <div class="content">{retirement}<p>{escape(task["description"])}</p>
+    {_comparison(task, runs, limit)}
+    <h3>Harbor files</h3>{tabs("file-" + pid, "Task source files", files)}
+    <h3>Run this task</h3>
+    {command("eab run " + pid + " solution.py")}
+    {command(HARBOR.format(path="tasks/" + pid))}
+    </div></details>"""
+
+
+def _explorer(snap: Row, runs: List[Run], limits: Dict[str, float], out: Path) -> str:
+    def filters(key: str, title: str, options: Dict[str, str]) -> str:
+        buttons = "".join(
+            f'<button data-value="{escape(slug)}" aria-pressed="false">{label}</button>'
+            for slug, label in options.items()
         )
-    p_html = (
-        '<h3 style="font-size:15px;margin:4px 0 8px;">Task Proposers (Initial Baseline &amp; Certificate Authors)</h3>'
-        '<div class="table-wrap" style="margin-bottom:18px;"><table><thead><tr>'
-        '<th class="num">#</th><th>Contributor</th><th class="num">Active Tasks</th>'
-        '<th class="num">Tracks</th><th class="num">Best Speedup Unlocked</th>'
-        f'</tr></thead><tbody>{"".join(p_rows)}</tbody></table></div>'
-    )
-    s_html = (
-        '<h3 style="font-size:15px;margin:4px 0 8px;">Limit Holders &amp; Speedup Contributors</h3>'
-        '<div class="table-wrap"><table><thead><tr>'
-        '<th class="num">#</th><th>Contributor</th><th class="num">Limits Held</th>'
-        '<th class="num">Proximity</th><th class="num">Benchmark Geomean</th><th class="num">Peak Speedup</th><th>Harness / Model</th>'
-        f'</tr></thead><tbody>{"".join(s_rows)}</tbody></table></div>'
-    )
-    return p_html + s_html
+        return (f'<div class="filters" role="group" aria-label="{title}" data-filter="{key}">'
+                f'<b>{title}</b><div><button data-value="" aria-pressed="true">All</button>{buttons}</div></div>')
+
+    tracks = {}
+    for t in snap["tracks"]:
+        slug = t["slug"]
+        count = str(t["active_count"]) if t["active_count"] else "0 · Open"
+        tracks[slug] = (f'<span title="{escape(t["label"])}">{escape(TRACKS.get(slug, t["label"]))}</span>'
+                        f'<span class="count">{count}</span>')
+    certs = {k: f'<span title="{escape(v)}">{escape(CERTS.get(k, k))}</span>' for k, v in CERTIFICATE_TYPES.items()}
+    tiers = {k: k.replace("-", " ").title() for k in DIFFICULTY_TIERS}
+    pools = {k: k.title() + f' <span class="count">{len(rows)}</span>' for k, rows in [
+        ("verified", snap["active_problems"]), ("staging", snap["staging_problems"]), ("retired", snap["retired_problems"])
+    ]}
+    tasks = snap["active_problems"] + snap["staging_problems"] + snap["retired_problems"]
+    cards = "".join(_task(t, runs, limits[t["id"]], out / t["dir"]) for t in tasks)
+    return f"""<section id="tasks" class="section">
+      <div class="heading"><h2>Harbor task explorer</h2><a class="link" href="contributors/#tracks">Propose a task {icon("arrow")}</a></div>
+      <div class="search">{icon("search")}<input type="search" id="query" placeholder="Search tasks, tracks or proposers" aria-label="Search tasks"></div>
+      <div class="facets">
+        {filters("track", "Domain track", tracks)}
+        {filters("certificate", "Certificate", certs)}
+        {filters("tier", "Difficulty", tiers)}
+        {filters("pool", "Lifecycle", pools)}
+      </div>
+      <p class="fine">Track counts show verified tasks. <a class="link" href="contributors/#tracks">Contribute the first task in an open track →</a></p>
+      <div class="heading"><span id="matches" role="status">{len(tasks)} tasks</span><button class="link" id="reset">Reset filters</button></div>
+      <div id="empty" hidden>No matching tasks. Clear filters or <a class="link" href="docs/#contributing">propose a task</a>.</div>
+      {cards}
+    </section>"""
 
 
-def _render_task_card(p: Dict[str, Any]) -> str:
-    leader = p.get("leader")
-    best_x = p["best_known_speedup"]
-    timing_str = ""
-    if p.get("baseline_ms") and p.get("best_solution_ms"):
-        timing_str = f'{p["baseline_ms"]:.1f} ms → {p["best_solution_ms"]:.2f} ms'
-    elif p.get("baseline_ms"):
-        timing_str = f'baseline {p["baseline_ms"]:.1f} ms'
-    else:
-        timing_str = "baseline 1.00×"
-
-    holder_str = f'by {leader["solver"]} ({leader["badge"]})' if leader else "awaiting first >1.0× record"
-    pool_badge = (
-        '<span class="badge badge-accent">Verified</span>'
-        if p.get("pool") == "verified"
-        else ('<span class="badge badge-amber">Staging</span>' if p.get("pool") == "staging" else "")
-    )
-    tier_badge = f'<span class="badge">{_esc(p.get("tier_label", ""))}</span>' if p.get("tier_label") else ""
-    groups_badge = (
-        f'<span class="badge">groups: {_esc(", ".join(p["timing_groups"]))}</span>'
-        if p.get("timing_groups")
-        else ""
-    )
-    method_html = ""
-    if leader and leader.get("method"):
-        method_html = (
-            f'<div style="font-size:13px;color:var(--muted);">'
-            f'<strong>Current Best-Known Limit ({best_x:.2f}×):</strong> {_esc(leader["method"])} '
-            f'<span class="sec-sub">— {_esc(leader["solver"])} · <code>{_esc(leader["badge"])}</code></span></div>'
-        )
-    return (
-        f'<details class="task-card" data-track="{_esc(p["track"])}">'
-        "<summary>"
-        '<div class="task-main">'
-        f'<div class="task-id">{_esc(p["id"])}</div>'
-        f'<div class="task-desc">{_esc(p["description"])}</div>'
-        '<div class="task-tags">'
-        f"{pool_badge}"
-        f'<span class="badge badge-blue">{_esc(p["track_label"])}</span>'
-        f'<span class="badge badge-accent">{_esc(p["certificate_label"])}</span>'
-        f"{tier_badge}"
-        f'<span class="badge">proposer: {_esc(p["proposer"])}</span>'
-        f"{groups_badge}"
-        "</div>"
-        "</div>"
-        '<div class="task-metrics">'
-        "<div>"
-        f'<div class="metric-big">{best_x:.2f}×</div>'
-        f'<div class="metric-sub">best known ({_esc(timing_str)})</div>'
-        f'<div class="metric-sub">{_esc(holder_str)}</div>'
-        "</div>"
-        "</div>"
-        "</summary>"
-        '<div class="task-body">'
-        f"{method_html}"
-        f'<div class="task-prose">{_esc(p["instruction"])}</div>'
-        "<div>"
-        '<div class="sec-sub" style="margin-bottom:6px;">Proposer\'s Initial Baseline (<code>environment/baseline.py</code>, 1.00× reference):</div>'
-        f'<pre class="code">{_esc(p["baseline_code"])}</pre>'
-        "</div>"
-        "</div>"
-        "</details>"
-    )
+def _llms(snap: Row, limits: Dict[str, float]) -> str:
+    lines = [
+        "# EndlessAccelBench", "", "> Harbor-native, mathematically certified single-thread algorithmic acceleration.",
+        "", snap["canary"], "", f'Version {snap["version"]} · revision {snap["revision"]}',
+        "Only verified tasks count toward rankings. Staging tasks await calibration. Retired tasks remain archived.",
+        "Raw speedup is relative to the proposer's locked 1.00× baseline. S* includes certified blind and arena runs.",
+        "Rank by mean proximity to S* (capped at 100% per task), then geometric-mean speedup (floor 1.00×).",
+        "Use the task_limits mapping for S*. Task best_known_speedup records the arena reference.",
+        "", "## Resources", "", f"- [Snapshot]({HOME}benchmark.json)", f"- [Evaluation]({HOME}docs/#evaluation)",
+        f"- [Contributors]({HOME}contributors/)", f"- [Lifecycle]({HOME}docs/#lifecycle)", f"- [Repository]({REPO})",
+    ]
+    for task in snap["problems"]:
+        pid = task["id"]
+        lines.extend(["", f"## {pid}", "", f'{task["pool"]} · {task["track"]} · {task["certificate"]} · '
+                      f'{task["tier"]} · S* {limits[pid]:.3f}×', ""])
+        lines.extend(f"- [{src}]({HOME}tasks/{pid}/{Path(src).name})" for src in ARTIFACTS)
+    return "\n".join(lines) + "\n"
 
 
 def build_site(repo_root: Path, out_dir: Path) -> Path:
     snap = load_benchmark_snapshot(repo_root)
+    runs = _runs(snap)
+    limits = {t["id"]: _limit(t, runs) for t in snap["problems"]}
+    snap["task_limits"] = limits
+    peak = max((limits[t["id"]] for t in snap["active_problems"]), default=1.0)
     out_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("mark.svg", "site.css", "site.js"):
+        shutil.copyfile(STATIC / name, out_dir / name)
+    for task in snap["problems"]:
+        folder = out_dir / task["dir"]
+        folder.mkdir(parents=True, exist_ok=True)
+        for artifact in ARTIFACTS:
+            shutil.copyfile(repo_root / task["dir"] / artifact, folder / Path(artifact).name)
+    people = _people(snap["leaderboards"])
+    home = _hero(snap, peak) + _boards(snap, runs, limits, people) + _explorer(snap, runs, limits, out_dir)
+    for section, body in [("", home), ("Docs", documentation(repo_root)), ("Contributors", contributors(snap, people))]:
+        folder = out_dir / section.lower()
+        folder.mkdir(exist_ok=True)
+        (folder / "index.html").write_text(page(section, snap["version"], body), encoding="utf-8")
     (out_dir / "benchmark.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    counts = snap["counts"]
-    active = snap["active_problems"]
-    staging = snap.get("staging_problems", [])
-    retired = snap["retired_problems"]
-    boards = snap["leaderboards"]
-    blind_models = boards.get("blind_models") or boards["models"]
-    blind_harnesses = boards.get("blind_harnesses") or boards["harnesses"]
-    blind_pairs = boards.get("blind_pairs") or boards["pairs"]
-    peak_overall = max(
-        [*(p["best_known_speedup"] for p in active), *(r["peak_speedup"] for r in blind_pairs)],
-        default=1.0,
-    )
-
-    tracks_html = "".join(
-        '<div class="track-card">'
-        f'<div class="track-title">{_esc(t["label"])}</div>'
-        '<div class="track-meta">'
-        f'<code>{_esc(t["slug"])}</code>'
-        f'<span><strong>{t["active_count"]}</strong> active'
-        + (f' · best {t["best_speedup"]:.2f}×' if t["active_count"] else " · open for tasks")
-        + "</span></div></div>"
-        for t in snap["tracks"]
-    )
-
-    tasks_html = "".join(_render_task_card(p) for p in active)
-    staging_section = ""
-    if staging:
-        stg_cards = "".join(_render_task_card(p) for p in staging)
-        staging_section = (
-            "<section>"
-            '<div class="sec-hdr"><h2>Staging / Candidate Queue</h2>'
-            '<span class="sec-sub">Community PRs awaiting adversarial red-teaming &amp; multi-agent calibration before entering Verified</span></div>'
-            f'<div class="task-list">{stg_cards}</div>'
-            "</section>"
-        )
-    retired_section = ""
-    if retired:
-        ret_cards = "".join(_render_task_card(p) for p in retired)
-        retired_section = (
-            "<section>"
-            '<div class="sec-hdr"><h2>Retired / Saturated Archive</h2>'
-            '<span class="sec-sub">Dynamically removed from active evaluation once saturated near physical floor</span></div>'
-            f'<div class="task-list">{ret_cards}</div>'
-            "</section>"
-        )
-
-    page = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>EndlessAccelBench — Agents' Endless Acceleration Benchmark</title>
-  {FAVICON_TAGS}
-  <style>{SITE_CSS}</style>
-</head>
-<body>
-  <nav class="nav">
-    <div class="nav-inner">
-      <a class="brand" href="#">
-        <span class="logo">{LOGO_SVG}</span>
-        <span>EndlessAccelBench</span>
-      </a>
-      <div class="nav-links">
-        <a href="#leaderboards">Leaderboards</a>
-        <a href="#tasks">Active Tasks ({counts["active"]})</a>
-        <a href="#tracks">6 Domain Tracks</a>
-        <a href="#gates">TBS Quality Gates</a>
-        <a href="benchmark.json">JSON</a>
-        <a href="https://github.com/Halley-Lab/EndlessAccelBench" target="_blank" rel="noopener">GitHub</a>
-      </div>
-    </div>
-  </nav>
-
-  <main class="wrap">
-    <header class="hero">
-      <div class="eyebrow">Harbor Format · Mathematical Certificates · Dynamic Endless Rotation</div>
-      <h1>EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems</h1>
-      <p class="lead">
-        An open-ended, Harbor-native benchmark evaluating <strong>all Models</strong> and <strong>all Agent Harnesses</strong>
-        on single-thread algorithmic acceleration. Every task starts from a proposer-supplied clean vectorized
-        <code>baseline.py</code> (<code>1.00×</code>) guarded by a mathematical certificate (primal-dual gap, KKT residual,
-        exact discrete slackness, or arbitrary-precision oracle — never loose <code>allclose</code>). We measure raw
-        <strong>Speedup (×)</strong> and how closely each model or agent approaches the best-known limit; tasks that truly
-        saturate near the physical floor are dynamically retired as new challenges enter.
-      </p>
-      <div class="stats">
-        <div class="stat"><div class="stat-val">{counts["active"]}</div><div class="stat-lbl">Active Harbor Tasks</div></div>
-        <div class="stat"><div class="stat-val">{peak_overall:.2f}×</div><div class="stat-lbl">Highest Verified Speedup</div></div>
-        <div class="stat"><div class="stat-val">{len(blind_models)}</div><div class="stat-lbl">Blind-Evaluated Models</div></div>
-        <div class="stat"><div class="stat-val">{len(blind_harnesses)}</div><div class="stat-lbl">Blind-Evaluated Harnesses</div></div>
-        <div class="stat"><div class="stat-val">{counts["tracks_covered"]}/{counts["tracks_total"]}</div><div class="stat-lbl">Domain Tracks Seeded</div></div>
-      </div>
-    </header>
-
-    <section id="leaderboards">
-      <div class="sec-hdr">
-        <h2>Controlled Blind Leaderboards: Models &amp; Agent Harnesses</h2>
-        <span class="sec-sub">Single-session air-gapped blind runs from <code>1.00×</code> baseline, ranked by Proximity to Best-Known Limit (%) &amp; Geomean Speedup (×)</span>
-      </div>
-      <div class="tabs" role="tablist">
-        <button class="tab-btn active" onclick="switchTab('models', this)">Models ({len(blind_models)})</button>
-        <button class="tab-btn" onclick="switchTab('harnesses', this)">Agent Harnesses ({len(blind_harnesses)})</button>
-        <button class="tab-btn" onclick="switchTab('pairs', this)">Model × Harness ({len(blind_pairs)})</button>
-        <button class="tab-btn" onclick="switchTab('arena', this)">All-Time Arena Limits ({len(boards["pairs"])})</button>
-        <button class="tab-btn" onclick="switchTab('contributors', this)">Contributors ({len(boards["proposers"]) + len(boards["solvers"])})</button>
-      </div>
-      <div id="panel-models" class="panel active">{_render_models_table(blind_models)}</div>
-      <div id="panel-harnesses" class="panel">{_render_harnesses_table(blind_harnesses)}</div>
-      <div id="panel-pairs" class="panel">{_render_pairs_table(blind_pairs)}</div>
-      <div id="panel-arena" class="panel">{_render_pairs_table(boards["pairs"])}</div>
-      <div id="panel-contributors" class="panel">{_render_contributors_table(boards["proposers"], boards["solvers"])}</div>
-    </section>
-
-    <section id="tasks">
-      <div class="sec-hdr">
-        <h2>Active Benchmark Tasks (Harbor Format)</h2>
-        <span class="sec-sub">Click any task to inspect its Harbor <code>instruction.md</code>, certificate, and proposer <code>baseline.py</code></span>
-      </div>
-      <div class="task-list">{tasks_html}</div>
-    </section>
-
-    <section id="tracks">
-      <div class="sec-hdr">
-        <h2>6 Domain Tracks — Call for Task Contributions</h2>
-        <span class="sec-sub">Scaffold a Harbor task with <code>eab new &lt;task-id&gt; --track &lt;slug&gt; --certificate &lt;type&gt;</code></span>
-      </div>
-      <div class="tracks-grid">{tracks_html}</div>
-    </section>
-
-    <section id="gates">
-      <div class="sec-hdr">
-        <h2>TBS-Style Quality &amp; Security Gates</h2>
-        <span class="sec-sub">Every task PR is audited automatically by <code>eab check</code> &amp; <code>eab review</code> and reviewed by maintainers</span>
-      </div>
-      <div class="gates-grid">
-        <div class="gate-card">
-          <div class="gate-num">Gate 1 · Harbor Isolation</div>
-          <div class="gate-title">Air-Gapped 1-CPU Container</div>
-          <div class="gate-text">Standard Harbor <code>task.toml</code> (<code>cpus = 1</code>, <code>allow_internet = false</code>). Hidden holdout seeds and tamper-proof <code>baseline_ref.py</code> stay strictly inside <code>/tests</code>.</div>
-        </div>
-        <div class="gate-card">
-          <div class="gate-num">Gate 2 · Initial Baseline</div>
-          <div class="gate-title">Clean Idiomatic 1.00× Reference</div>
-          <div class="gate-text">Proposers supply a clean vectorized <code>baseline.py</code> in the <code>25 ms – 10 s</code> window. Artificial delays, toy Python loops, and Cython/Numba escapes are prohibited.</div>
-        </div>
-        <div class="gate-card">
-          <div class="gate-num">Gate 3 · Math Certificate</div>
-          <div class="gate-title">Zero Tolerance for Loose allclose</div>
-          <div class="gate-text">Verifiers check primal-dual duality gaps, KKT/operator residuals, exact rational slackness, or 50-digit Decimal oracles so agents cannot trade accuracy for speed.</div>
-        </div>
-        <div class="gate-card">
-          <div class="gate-num">Gate 4 · Endless Rotation</div>
-          <div class="gate-title">Retire Saturated Tasks Dynamically</div>
-          <div class="gate-text">Once frontier agents push a task to its single-thread BLAS/hardware floor, maintainers retire it via <code>eab retire</code> so the active benchmark never saturates.</div>
-        </div>
-      </div>
-    </section>
-
-    {staging_section}
-    {retired_section}
-
-    <footer>
-      <span>EndlessAccelBench v{_esc(snap["version"])} · Built in Harbor format by <a class="link" href="https://github.com/Halley-Lab">Halley-Lab</a></span>
-      <span>Run with Harbor: <code>harbor run -p tasks -a &lt;agent&gt; -m &lt;model&gt;</code> · Local referee: <code>eab check</code></span>
-    </footer>
-  </main>
-
-  <script>
-    function switchTab(name, btn) {{
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('panel-' + name).classList.add('active');
-      btn.classList.add('active');
-    }}
-  </script>
-</body>
-</html>
-"""
-    index_path = out_dir / "index.html"
-    index_path.write_text(page, encoding="utf-8")
-    return index_path
+    (out_dir / "llms.txt").write_text(_llms(snap, limits), encoding="utf-8")
+    return out_dir / "index.html"

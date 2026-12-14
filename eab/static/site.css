@@ -200,7 +200,7 @@ details[open]>summary>.icon {transform:rotate(45deg)}
 .prose h3 {font-size:25px; margin-top:30px}
 .prose article+article {margin-top:48px; border-top:1px solid var(--line); padding-top:38px}
 .prose p,.prose ul,.prose ol {margin:14px 0}
-.prose ul,.prose ol,.rubric ol {padding-left:22px}
+.prose ul,.prose ol,.rubric ol,.rubric ul {padding-left:22px}
 .prose li,.rubric li {margin:8px 0}
 .prose li::marker,.rubric li::marker {color:var(--blue)}
 .prose .link {padding-left:0}

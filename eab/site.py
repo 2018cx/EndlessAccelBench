@@ -86,11 +86,11 @@ def _hero(snap: Row, peak: float) -> str:
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
     stages = [
-        ("baseline", "Clean baseline", "1.00× reference"),
-        ("certificate", "Math certificate", "6 red-team probes"),
-        ("staging", "Staging pool", "Calibrate difficulty"),
-        ("verified", "Verified benchmark", "Rank agents"),
-        ("retired", "Retire at saturation", "Archive results"),
+        ("baseline", "1.00× baseline", "Clean NumPy / SciPy"),
+        ("certificate", "Math check", "Blocks approximations"),
+        ("staging", "Staging", "Calibrate with agents"),
+        ("verified", "Verified", "Counts on leaderboards"),
+        ("retired", "Endless rotation", "Retire when saturated"),
     ]
     flow = "".join(
         f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
@@ -105,18 +105,18 @@ def _hero(snap: Row, peak: float) -> str:
     return f"""
     <div class="hero">
       <div>
-        <p class="kicker">Halley-Lab <span>/</span> Harbor format <span>/</span> v{escape(snap['version'])}</p>
+        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Pure Algorithm <span>/</span> v{escape(snap['version'])}</p>
         <h1>Endless<em>Accel</em>Bench</h1>
-        <p class="subtitle">Certified algorithmic acceleration for AI agents</p>
-        <p class="intro">How much faster can an agent make a single-threaded algorithm?
-        Mathematical certificates guard correctness. We measure raw speedup (×) over a clean baseline and retire tasks when gains plateau.</p>
+        <p class="subtitle">How fast can an AI agent make an algorithm — without breaking the math?</p>
+        <p class="intro">Each task gives the agent a clean 1.00× NumPy/SciPy baseline on one CPU core — no GPUs, no multi-threading, no Cython.
+        To run 5×–50× faster, the agent must discover a better algorithm that still passes an exact mathematical check.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
       </div>
       <div>{orbit(peak)}<div class="terminal">{quick}</div></div>
     </div>
-    <a class="flow" href="docs/#lifecycle" title="Task lifecycle and dynamic saturation retirement"><ol>{flow}</ol></a>"""
+    <a class="flow" href="docs/#lifecycle" title="How tasks enter, rank agents, and retire when saturated"><ol>{flow}</ol></a>"""
 
 
 def _table(
@@ -203,7 +203,7 @@ def _ranking(
             f'<td>{r["tasks_accelerated"]}/{r["tasks_total"]}</td></tr>'
         )
     headers = ["Rank", kind] + (["Effort"] if show_effort else []) + [
-        "Proximity to limit", "Geomean", "Peak", "Limits held", "Tasks &gt;1×"
+        "Closest to best (S*)", "Avg speedup", "Peak", "Records", "Tasks &gt;1×"
     ]
     left_cols = (2,) if show_effort else ()
     header_bar = f'<p class="note">{note}</p>' if note else ""
@@ -216,15 +216,16 @@ def _ranking(
             "</div></div>"
         )
     effort_clause = (
-        "Different reasoning-effort settings are ranked as distinct entries. "
+        "Each thinking-effort tier is ranked separately. "
         if show_effort
-        else "Each harness aggregates its best certified result per task. "
+        else "Each harness uses its fastest verified run per task. "
     )
     table = _table(headers, body, kind + " ranking", sortable=True, left_cols=left_cols)
     return header_bar + table + (
-        '<p class="fine">Ranked by average proximity to the best-known limit (S*), then geometric-mean speedup. '
-        + effort_clause
-        + 'Missing or failed attempts earn 0% proximity. Geometric means use a 1.00× floor.</p>'
+        '<p class="fine"><b>How to read:</b> <b>Avg speedup</b> is the geometric-mean speedup over the 1.00× baseline '
+        '(failed or missing tasks count as 1.00×). <b>Closest to best (S*)</b> averages how close the solver gets to the '
+        'fastest known result S* on each task (100% = holds the record; failed = 0%). '
+        + effort_clause + "</p>"
     )
 
 
@@ -254,9 +255,9 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float]) -> str
             f'{"".join(cells)}<td><strong>{limit:.3f}×</strong></td></tr>'
         )
     return (
-        '<p class="note"><b>Per-task matrix</b> · Each cell shows raw speedup and proximity to S*. '
-        'Highlighted cells mark the fastest blind run per task. A dash indicates no attempt.</p>'
-        '<div class="matrix">' + _table(headers, body, "Model × Harness per-task matrix") + "</div>"
+        '<p class="note"><b>Speedup on every task</b> · Each cell shows speedup over the 1.00× baseline and % of the '
+        'current record S*. Highlighted cells mark the fastest blind run on that task.</p>'
+        '<div class="matrix">' + _table(headers, body, "Per-task speedup matrix") + "</div>"
     )
 
 
@@ -266,24 +267,24 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
         ("models", icon("model") + "Models", _ranking(
             boards["blind_models"],
             "Model",
-            note="Controlled blind models · Each (model, reasoning effort) tier is ranked separately across harnesses.",
+            note="Controlled blind runs · Same clean baseline, isolated workspace, ranked by (model, thinking effort).",
             best_key="best_for_model",
             best_label="Best per model",
         )),
         ("harnesses", icon("harness") + "Agent Harnesses", _ranking(
             boards["blind_harnesses"],
             "Agent harness",
-            note="Controlled blind agent harnesses · Best certified result per task across models, with contributing model and effort tiers disclosed.",
+            note="Controlled blind runs · Best verified result per task for each agent scaffold (model and effort shown below).",
         )),
-        ("matrix", icon("matrix") + "Model × Harness", _matrix(snap["active_problems"], runs, limits)),
-        ("arena", icon("arena") + "All-Time Arena Limits", _ranking(
+        ("matrix", icon("matrix") + "Per-Task Matrix", _matrix(snap["active_problems"], runs, limits)),
+        ("arena", icon("arena") + "All-Time Records", _ranking(
             boards["pairs"],
             "Model × Harness",
-            note="Historical arena submissions and saved evaluations on verified tasks, segmented by (harness, model, reasoning effort).",
+            note="All verified submissions (blind runs + open arena solver PRs), separated by thinking effort.",
             best_key="best_for_pair",
             best_label="Best per pair",
         )),
-        ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">Contribution guide →</a>'),
+        ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">How to contribute a task →</a>'),
     ]
     return f"""<section id="leaderboards" class="section">
       <div class="heading"><h2>Leaderboards</h2><a class="link" href="docs/#evaluation">How scoring works {icon("arrow")}</a></div>

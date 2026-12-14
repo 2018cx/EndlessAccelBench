@@ -1,46 +1,40 @@
-# Contributing Tasks to EndlessAccelBench (TBS-Style Quality Rubric)
+# Contributing tasks
 
-EndlessAccelBench follows a high-bar, **Terminal-Bench-Science (TBS)** inspired multi-gate review process in native **Harbor** format (`tasks/<task-id>/`). Our goal is to curate genuine scientific and algorithmic bottlenecks—**hard for interesting mathematical reasons**, never because of obscure instructions, toy baselines, or brittle edge cases.
+EndlessAccelBench collects algorithmic problems that are **fast to run, easy to reproduce on 1 CPU core, and genuinely hard for mathematical reasons**.
 
----
+## 1. What fits (and what doesn't)
 
-## 1. What Proposers Provide
+- **In scope — Algorithmic & mathematical headroom**: Problems where a clean, vectorized `1.00×` NumPy/SciPy solver can still be accelerated `2×–50×+` by a better mathematical formulation or algorithm, checked by an exact mathematical condition.
+- **Out of scope — GPU kernels & training/serving infra**: Multi-GPU training pipelines, serving frameworks (`vLLM`, `SGLang`), and low-level GPU/C++ kernels (`CUDA`, `Triton`, `Cython`, `Numba`) belong in infra or kernel benchmarks, not here.
+- **Out of scope — Slow toy loops or textbook one-liners**: Do not submit deliberately unvectorized Python `for` loops, artificial `sleep` delays, or standard textbook routines that a single `scipy` function call already solves optimally.
 
-To propose a new task, you only need to provide a clean, self-contained Harbor task folder (`eab new <task-id> ...`) with:
+## 2. You mainly write 3 files
 
-1. **Initial Clean Baseline (`environment/baseline.py` & identical `tests/baseline_ref.py`)**:
-   - Defines `def solve(inp): ...` establishing the `1.00×` reference runtime.
-   - Must be idiomatic, vectorized `NumPy / SciPy / PyTorch` or clean standard algorithmic Python—**artificial `sleep`, redundant copies, or deliberately unvectorized toy Python `for` loops are rejected**.
-   - Single-thread batch runtime over `CASES` instances must lie in **`25 ms – 10,000 ms`** (tasks under `25 ms` are dominated by Python/LAPACK dispatch overhead and are rejected automatically).
-2. **Instance Generator & Mathematical Certificate (`tests/task.py`)**:
-   - `generate(seed)` or stratified `TIMING_GROUPS` + `generate_group(seed, group, index)`.
-   - `verify(inp, out, ref_out) -> bool` checking an objective **mathematical certificate**:
-     - `primal-dual-gap`: closed-form convex / Fenchel–Rockafellar duality gap ≤ ε;
-     - `exact-lp-slackness`: exact rational / integer flow conservation + complementary slackness;
-     - `kkt-implicit-residual`: nonlinear equilibrium + linearized KKT residual bounds;
-     - `arbitrary-precision-oracle`: out-of-clock `Decimal` / exact arithmetic reference check;
-     - `operator-invariant`: exact algebraic operator residual, conservation law, or uniform ℓ∞ ≤ 10⁻⁹ identity.
-   - Bare loose `np.allclose(out, ref_out)` is automatically rejected by `eab check`.
-3. **Clear Agent Prompt (`instruction.md`) & Scientific Documentation (`README.md`)**:
-   - `instruction.md` states the mathematical contract upfront without giving away a step-by-step recipe.
-   - `README.md` documents `## Problem Background`, `## Mathematical Certificate`, and `## Baseline & Algorithmic Headroom` (explaining why deeper mathematical structure—such as rank decomposition, FFT/FMM, multiscale pricing, or Schur-complement preconditioning—exists beyond `baseline.py`).
+Running `eab new` generates the Harbor container scaffold (`Dockerfile`, `solve.sh`, `test.sh`, `evaluate.py`, `public_cases.py`) for you. You only need to complete:
 
-*(Optional)* If you already have a faster verified implementation, you may include it at `solution/solution.py` as an initial best-known limit; otherwise `solution/solve.sh` validates the Harbor container pipeline using `baseline.py` (`1.00×`).
+1. **Clean `1.00×` baseline (`environment/baseline.py`, copied to `tests/baseline_ref.py`)**
+   - Defines `def solve(inp): ...` using normal, idiomatic vectorized `NumPy / SciPy`.
+   - Total single-thread runtime across test cases should be **`15 ms – 10 s`**.
+2. **Input generator & math check (`tests/task.py`)**
+   - `generate(seed)` builds deterministic test inputs.
+   - `verify(inp, out, ref_out) -> bool` checks a strict mathematical condition — such as a primal-dual gap (`primal-dual-gap`), exact LP conservation and slackness (`exact-lp-slackness`), KKT residual (`kkt-implicit-residual`), operator/algebraic invariant (`operator-invariant`), or high-precision reference (`arbitrary-precision-oracle`).
+   - Loose `np.allclose(out, ref_out)` is rejected automatically.
+3. **Problem description (`instruction.md` & `README.md`)**
+   - `instruction.md` tells the agent the exact input/output contract and target check without giving away the trick.
+   - `README.md` covers `## Problem Background`, `## Mathematical Certificate`, and `## Baseline & Algorithmic Headroom` (why faster algorithms exist beyond `baseline.py`).
 
----
+*(Optional)* If you already have a faster verified solver, include it at `solution/solution.py` to set the initial record `S*`.
 
-## 2. Automated Security & Quality Gates (`eab check` & `eab review`)
+## 3. Local checks & credit
 
-Every Pull Request is audited automatically before human maintainer review:
+Before opening a Pull Request, run both local checks:
 
-- **Harbor Isolation**: `cpus = 1`, `gpus = 0`, `allow_internet = false` in `task.toml`; tamper-proof `tests/baseline_ref.py` outside `/app`.
-- **TBS Security Rubric**: zero outbound network utilities (`curl`, `wget`, `requests`, `socket`), no host/Docker socket mounts, no obfuscated payloads (`base64`), and strict AST sandbox enforcement (no file I/O, `eval`/`exec`, Cython/Numba/ctypes, or cross-round memoization).
-- **Duplicate AST Fingerprint Gate**: tasks structurally identical to an existing task are rejected.
-- **Truthful Attribution**: every task and solution discloses `harness`, `model`, and `reasoning_effort` (or `agent = "human"`).
+```bash
+cp tasks/my-task/environment/baseline.py tasks/my-task/tests/baseline_ref.py
+eab check my-task --require-science
+eab redteam my-task --require-science
+```
 
----
-
-## 3. Contributor Attribution & Technical Report Co-Authorship
-
-- Every accepted task credits its proposer and affiliation permanently on the **Contributors Leaderboard** and in `benchmark.json`.
-- Contributors whose accepted tasks meet the v1.0 release bar across our six domain tracks are invited as co-authors or core acknowledged contributors on the **EndlessAccelBench Technical Report**.
+- `eab check` verifies the 1-CPU sandbox, baseline runtime, security rules, duplicate AST check, and AI/human attribution (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
+- `eab redteam` runs 6 adversarial fault-injection probes (wrong types, zeros, `NaN`/`Inf`, and `10⁻³` / `10⁻⁵` noise) to confirm `verify()` rejects bad approximations.
+- Accepted tasks enter **Staging** for multi-agent calibration before joining the **Verified** leaderboard. Contributors whose tasks meet the v1.0 release bar are invited to co-author the **EndlessAccelBench Technical Report**.

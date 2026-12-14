@@ -2,7 +2,7 @@
   <a href="https://halley-lab.github.io/EndlessAccelBench/"><img src="eab/static/mark.svg" width="80" height="80" alt="EndlessAccelBench"></a>
 </p>
 <h1 align="center">EndlessAccelBench</h1>
-<p align="center"><strong>Certified algorithmic acceleration for AI agents</strong></p>
+<p align="center"><strong>How fast can an AI agent make an algorithm — without breaking the math?</strong></p>
 <p align="center">
   <a href="https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml"><img alt="Referee checks" src="https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml/badge.svg"></a>
   <a href="https://harborframework.com/"><img alt="Harbor 1.0" src="https://img.shields.io/badge/Harbor-1.0-244cb3"></a>
@@ -18,16 +18,16 @@
   <a href="https://halley-lab.github.io/EndlessAccelBench/llms.txt">llms.txt</a>
 </p>
 
-**How much faster can an agent make an algorithm while preserving its mathematical guarantees?**
-EndlessAccelBench compares models and agent harnesses on a single CPU thread in [Harbor](https://harborframework.com/). Each task starts with a clean, vectorized `baseline.py` at **1.00×**. The agent writes a faster solver. A mathematical certificate checks its answers on hidden cases.
+Each task gives an AI agent a clean **`1.00×` NumPy/SciPy baseline** inside a single-CPU [Harbor](https://harborframework.com/) container. The agent writes a faster `/app/solution.py`, and a strict **mathematical check** verifies its answers on hidden inputs.
 
-> **Clean baseline → Mathematical certificate + 6 red-team probes → Staging → Verified benchmark → Retirement at saturation**
->
-> Only verified tasks count toward the standings. When multiple agents consistently approach the hardware floor, maintainers [retire the task](docs/lifecycle.md) and preserve its results in the archive.
+- **Pure algorithmic speedup, not GPU or infra tuning** — Runs on `1 CPU` with no GPU, no multi-threading, and no Cython/Numba. Speedups of `5×–50×` come from better math and better algorithms, not hardware or distributed-training tricks.
+- **Clean `1.00×` baselines, not slow toy loops** — Every baseline is already vectorized Python. Simple loop-unrolling is not enough.
+- **Exact math checks, not `np.allclose`** — Answers must satisfy duality gaps, KKT/operator residuals, or high-precision references, tested against 6 adversarial probes.
+- **Endless rotation** — New tasks calibrate in **Staging** before entering the **Verified** leaderboard, and **Retire** once multiple agents saturate near the hardware floor.
 
 ## Quickstart
 
-From a checkout of this repository, install the local referee and run a supplied solver.
+Install locally to inspect scores or time a solver against any task:
 
 ```bash
 pip install -e ".[science]"
@@ -36,86 +36,64 @@ eab scores
 eab run certified-asymmetric-uot
 ```
 
-To evaluate an agent, install Harbor and Docker, configure the agent credentials, then export the verified tasks without reference solvers.
+To evaluate an agent in Harbor (1-CPU air-gapped Docker containers, reference solutions stripped):
 
 ```bash
 eab export --out _export
 harbor run -p _export/tasks -a codex -m openai/gpt-6.3-astra
 ```
 
-See the [evaluation guide](docs/evaluation.md) to import Harbor jobs or grade JSONL responses with `eab eval`. To time your own implementation, run `eab run certified-asymmetric-uot path/to/solution.py`.
+See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab import-harbor`) or grade standalone model outputs (`eab eval`).
 
 ## Controlled blind evaluations
 
-**v0.1 · 5 verified tasks · 4 models · 3 harnesses.** Every run started with the proposer’s baseline and an isolated workspace. All four runs passed every certificate. The fastest single result and the strongest average result came from different runs.
+**v0.1 · 5 verified tasks · 4 models · 3 harnesses.** Every run started from the `1.00×` baseline in an isolated workspace. Each `(model, thinking effort)` configuration is ranked as its own entry:
 
-| Model | Harness | Effort | Proximity to S* | Geometric mean | Peak | Limits held |
+| Model | Effort | Harness | Closest to best (S*) | Avg speedup | Peak | Records |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| `gpt-6.3-astra` | Codex | xhigh | **58.0%** | **7.79×** | 30.88× | 0 |
-| `gemini-4-carbon` | Antigravity | high | 41.2% | 4.54× | **53.88×** | **1** |
-| `claude-opus-5-5` | Claude Code | xhigh | 18.2% | 2.46× | 12.05× | 0 |
-| `qwen4-max` | Claude Code | xhigh | 13.7% | 1.88× | 12.98× | 0 |
+| `gpt-6.3-astra` | `xhigh` | Codex | **58.0%** | **7.79×** | 30.88× | 0 |
+| `gemini-4-carbon` | `high` | Antigravity | 41.2% | 4.54× | **53.88×** | **1** |
+| `claude-opus-5-5` | `xhigh` | Claude Code | 18.2% | 2.46× | 12.05× | 0 |
+| `qwen4-max` | `xhigh` | Claude Code | 13.7% | 1.88× | 12.98× | 0 |
 
-[Compare every run and task](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Inspect frozen evaluations](evaluations/) · [Inspect arena records](maintainers/records.json)
+[See per-task matrix](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Frozen evaluation JSONs](evaluations/) · [All-time records](maintainers/records.json)
 
-- **Raw speedup** is the median ratio of baseline time to solution time in paired trials. For stratified workloads, the lowest of the pooled and per-group medians counts.
-- **S∗** is the best certified speedup on a task across arena submissions and saved evaluations, starting at 1.00×. A run can raise S\*, so the standings recompute proximity against the current limit.
-- **Proximity** averages `100 × min(1, speedup / S*)` over all verified tasks. Missing and failed attempts earn 0%. The **geometric mean** uses a floor of 1.00× per task. The matrix shows raw slowdowns.
+**How to read the numbers:**
+- **Speedup (`×`)** — How many times faster the solver runs than the `1.00×` baseline on paired hidden trials.
+- **`S*` (current record)** — The fastest verified speedup achieved on that task across blind runs and arena submissions.
+- **Closest to best (`%`)** — Average of `100 × min(1, speedup / S*)` across verified tasks (`100%` = holds every record; failed/missing = `0%`). **Avg speedup** is the geometric mean across verified tasks (floor `1.00×`).
 
 ## Verified tasks
 
-| Task | Mathematical certificate | Baseline | Best-known limit S* |
+| Task | Math check | Baseline | Current record S* |
 | :--- | :--- | ---: | ---: |
-| [Decaying causal attention v2](tasks/decaying-causal-attention-v2/) | Maximum absolute operator error ≤ 10⁻⁹ | 1.00× | **53.875×** |
-| [Asymmetric unbalanced transport](tasks/certified-asymmetric-uot/) | Fenchel–Rockafellar primal-dual gap | 1.00× | **18.365×** |
-| [Near-coincident Sinkhorn divergence v2](tasks/near-coincident-sinkhorn-divergence-v2/) | 49-digit Decimal oracle, relative error ≤ 5 × 10⁻¹² | 1.00× | **10.331×** |
-| [High-dimensional discrete transport](tasks/high-dimensional-certified-ot/) | Exact integer marginals and a certified duality gap | 1.00× | **8.041×** |
-| [Balanced transport marginal response](tasks/balanced-ot-marginal-response/) | Marginal and implicit KKT tangent residuals | 1.00× | **7.885×** |
-
-<details>
-<summary><strong>Inside a Harbor task</strong></summary>
-
-```text
-tasks/<task-id>/
-├── task.toml                 # Resources, domain, certificate and attribution
-├── instruction.md            # Agent contract for /app/solution.py
-├── README.md                 # Background, certificate and headroom
-├── environment/
-│   ├── Dockerfile            # One CPU, no GPU or internet
-│   ├── baseline.py           # Locked 1.00× solve(inp)
-│   └── public_cases.py       # Public profiler
-├── solution/
-│   ├── solve.sh              # Harbor oracle entry point
-│   └── solution.py           # Optional arena solver, stripped on export
-└── tests/
-    ├── test.sh               # Harbor reward writer
-    ├── evaluate.py           # Sandbox and paired timing
-    ├── baseline_ref.py       # Independent copy of the baseline
-    └── task.py               # Case generator and certificate
-```
-
-</details>
+| [Decaying causal attention v2](tasks/decaying-causal-attention-v2/) | Max operator error ≤ 10⁻⁹ | 1.00× | **53.875×** |
+| [Asymmetric unbalanced transport](tasks/certified-asymmetric-uot/) | Primal-dual gap bound | 1.00× | **18.365×** |
+| [Near-coincident Sinkhorn divergence v2](tasks/near-coincident-sinkhorn-divergence-v2/) | 49-digit Decimal reference, rel. error ≤ 5 × 10⁻¹² | 1.00× | **10.331×** |
+| [High-dimensional discrete transport](tasks/high-dimensional-certified-ot/) | Exact integer marginals + certified duality gap | 1.00× | **8.041×** |
+| [Balanced transport marginal response](tasks/balanced-ot-marginal-response/) | Marginal + KKT tangent residuals | 1.00× | **7.885×** |
 
 ## Contribute a task
 
-We welcome proposals across all six tracks. **Signal recovery and statistics** and **algebra, geometry and coding** are open for their first verified tasks.
+`eab new` generates the Harbor container scaffold automatically — you mainly fill in **3 files** (`environment/baseline.py`, `tests/task.py`, and `README.md` / `instruction.md`). **Signal & statistics** and **Algebra, geometry & coding** are open for their first verified tasks:
 
-| Domain track | Verified | Examples of useful problems |
+| Domain track | Verified | Example bottlenecks |
 | :--- | ---: | :--- |
-| `sequence-matrix-kernels` | 1 | Structured scans, Toeplitz kernels |
-| `convex-optimal-transport` | 2 | Conic optimization, transport duality |
-| `graph-combinatorial` | 1 | Network flows, matching |
-| `linear-algebra-pde` | 1 | Saddle-point systems, spectral solvers |
+| `sequence-matrix-kernels` | 1 | Structured scans, Toeplitz / Hankel operators |
+| `convex-optimal-transport` | 2 | Conic solvers, transport duality |
+| `graph-combinatorial` | 1 | Network flows, combinatorial optimization |
+| `linear-algebra-pde` | 1 | Saddle-point systems, spectral / PDE solvers |
 | `signal-statistics` | 0 | Compressed sensing, exact inference |
 | `algebra-geometry-coding` | 0 | Polynomial algorithms, lattice decoding |
 
 ```bash
 eab new my-task --track signal-statistics --certificate operator-invariant --proposer @your-handle
-# Complete the generated task before running the checks.
+# Fill in baseline.py, task.py, instruction.md and README.md, then check locally:
+cp tasks/my-task/environment/baseline.py tasks/my-task/tests/baseline_ref.py
 eab check my-task --require-science
 eab redteam my-task --require-science
 ```
 
-Read the [proposal rubric](docs/contributing.md) and [Technical Report contributor guidelines](https://halley-lab.github.io/EndlessAccelBench/contributors/). For the website alone, install with `pip install -e .` and build with `eab site --out _site`. The generator uses only the Python standard library.
+Read the [contributing guide](docs/contributing.md) and [Technical Report co-authorship details](https://halley-lab.github.io/EndlessAccelBench/contributors/). To build the static website locally without scientific packages: `pip install -e . && eab site --out _site`.
 
 [MIT License](LICENSE) · [Citation](CITATION.cff) · [Halley-Lab](https://github.com/Halley-Lab)

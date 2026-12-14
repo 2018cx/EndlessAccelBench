@@ -102,40 +102,57 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
             f'<li><strong>{escape(t["label"])}</strong><code>{escape(t["slug"])}</code><span>{status}</span></li>'
         )
     gates = [
-        "Isolate Harbor on one CPU with no GPU or internet access.",
-        "Lock an idiomatic 1.00× baseline with a 25 ms to 10 s batch time.",
-        "Certify correctness on hidden cases with an explicit mathematical bound.",
-        "Audit the sandbox, prompt, documentation and verifier for leaks or unsafe code.",
-        "Check for duplicate tasks and disclose proposer, model, harness and effort.",
+        "Runs on 1 CPU core with no GPU, no internet, and no Cython/Numba.",
+        "Starts from a clean, vectorized 1.00× NumPy/SciPy baseline (15 ms – 10 s).",
+        "Checks answers with a real mathematical condition — never loose np.allclose.",
+        "Passes static security and sandbox checks with no leaked test seeds.",
+        "Brings a new algorithmic bottleneck (not a one-line textbook library call) and discloses AI/human authorship.",
     ]
     probes = [
-        "Accept the baseline’s own output.",
-        "Reject malformed types and containers.",
-        "Reject zero and constant answers.",
-        "Reject NaN and infinity.",
-        "Reject coarse perturbations at 10⁻³.",
-        "Reject smaller perturbations at 10⁻⁵.",
+        "Accepts the 1.00× baseline’s own output.",
+        "Rejects wrong types and shapes.",
+        "Rejects all-zero and constant outputs.",
+        "Rejects NaN and infinity.",
+        "Rejects 10⁻³ noisy approximations.",
+        "Rejects 10⁻⁵ noisy approximations.",
     ]
-    checks = command("eab check my-task --require-science\neab redteam my-task --require-science")
+    checks = command(
+        "cp tasks/my-task/environment/baseline.py tasks/my-task/tests/baseline_ref.py\n"
+        "eab check my-task --require-science\n"
+        "eab redteam my-task --require-science"
+    )
     return f"""<div class="subhead"><p class="kicker">Community</p><h1>Contributors</h1>
-    <p class="intro">Proposers set the baseline and write the mathematical certificate.
-    Solvers push the best-known speedup higher.</p></div>
+    <p class="intro">Propose an algorithmic bottleneck with a clean 1.00× baseline and a strict math check — or push the fastest known speedup higher.</p></div>
     <h2 class="sr-only">Contribution records</h2>{people}
+    <section class="section" id="scope"><h2>What makes a good task?</h2>
+      <div class="duo rubric">
+        <div><h3>What we look for</h3><ul>
+          <li><b>Pure algorithmic headroom:</b> A clean 1.00× NumPy/SciPy baseline that can still run 2×–50×+ faster with a smarter mathematical idea.</li>
+          <li><b>Exact math check:</b> Duality gap, KKT/operator residual, conservation law, or high-precision reference.</li>
+          <li><b>3 files to write:</b> <code>eab new</code> generates the Harbor container scaffold; you mainly write <code>baseline.py</code>, <code>task.py</code>, and the problem description.</li>
+        </ul></div>
+        <div><h3>What we skip</h3><ul>
+          <li><b>No GPU or training infra:</b> Multi-GPU training, serving pipelines, and CUDA/Triton kernels belong in infra/kernel benchmarks, not here.</li>
+          <li><b>No slow toy baselines:</b> Unvectorized Python loops or artificial delays are rejected.</li>
+          <li><b>No textbook one-liners:</b> Problems already solved optimally by one standard <code>scipy</code> call.</li>
+        </ul></div>
+      </div>
+    </section>
     <section class="section" id="tracks"><h2>Domain tracks</h2>
       <p class="note">{counts["tracks_covered"]} of {counts["tracks_total"]} tracks have a verified task.
-      We welcome proposals in every track, especially those awaiting a first task. There are no fixed per-track quotas.</p>
+      Open tracks are especially welcome; there are no fixed per-track quotas.</p>
       <ul class="tracks">{"".join(tracks)}</ul>
-      <h3>Start a proposal</h3>
+      <h3>Create a task in 3 commands</h3>
       {command("eab new my-task --track signal-statistics --certificate operator-invariant --proposer @your-handle")}
-      <p class="note">Complete the task files, run both checks and open a pull request. New tasks enter staging for calibration.</p>
+      <p class="note">Fill in <code>environment/baseline.py</code>, <code>tests/task.py</code>, and <code>README.md</code>, then verify locally and open a pull request:</p>
       {checks}
     </section>
-    <section class="section"><h2>Review rubric</h2>
-      <div class="duo rubric"><div><h3>5 TBS-inspired gates</h3><ol>{"".join(f"<li>{s}</li>" for s in gates)}</ol></div>
+    <section class="section"><h2>Automated PR checks</h2>
+      <div class="duo rubric"><div><h3>5 automated checks</h3><ol>{"".join(f"<li>{s}</li>" for s in gates)}</ol></div>
       <div><h3>6 red-team probes</h3><ol>{"".join(f"<li>{s}</li>" for s in probes)}</ol></div></div>
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
       <p class="intro">Accepted tasks carry permanent proposer credit. Contributors whose tasks meet the v1.0 release bar
       are invited to co-author the EndlessAccelBench Technical Report or receive core contributor acknowledgment.</p>
-      <a class="btn primary" href="../docs/#contributing">Read the contributing guide {icon("arrow")}</a>
+      <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

@@ -60,15 +60,16 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertTrue(any("allow_internet" in x for x in issues2))
             self.assertTrue(any("cpus" in x for x in issues2))
 
-            # 2. Test anti-loose-allclose gate and outbound network gate
+            # 2. Test anti-loose-allclose gate, outbound network gate, and GPU/infra scope gate
             orig_task = (tdir / "tests" / "task.py").read_text(encoding="utf-8")
             (tdir / "tests" / "task.py").write_text(
-                orig_task + "\n# np.allclose(out, ref_out)\n# curl https://evil.example\n",
+                orig_task + "\n# np.allclose(out, ref_out)\n# curl https://evil.example\n# import triton\n",
                 encoding="utf-8",
             )
             issues3 = audit_tbs_quality_gates(tdir, toml_data)
             self.assertTrue(any("allclose" in x for x in issues3))
             self.assertTrue(any("network" in x for x in issues3))
+            self.assertTrue(any("out of scope" in x for x in issues3))
 
             self.assertEqual(rc, 0)
 
@@ -180,8 +181,8 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn("eab retire &lt;task-id&gt;", docs)
             for slug in ("contributing", "evaluation", "lifecycle"):
                 self.assertIn(f'<article id="{slug}">', docs)
-            for heading in ("Task Proposers", "Limit Holders", "5 TBS-inspired gates",
-                            "6 red-team probes", "Technical Report co-authorship"):
+            for heading in ("Task Proposers", "Limit Holders", "What makes a good task?",
+                            "5 automated checks", "6 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
                 self.assertIn(f'id="panel-board-{key}"', home)

@@ -192,6 +192,11 @@ def audit_tbs_quality_gates(task_dir: Path, toml_data: Dict[str, Any]) -> List[s
         )
     if "sleep" in env_base:
         issues.append(f"{pid}/environment/baseline.py: artificial `sleep` delay is strictly prohibited.")
+    if re.search(r"\b(?:triton|cupy|numba|cython|deepspeed|vllm|sglang)\b|torch\.cuda\b", env_base + "\n" + task_py):
+        issues.append(
+            f"{pid}: GPU kernels, compiler extensions (CUDA/Triton/Numba/Cython), and training/serving infra "
+            "are out of scope for 1-CPU algorithmic tasks."
+        )
 
     return issues
 

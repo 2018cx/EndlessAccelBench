@@ -35,6 +35,7 @@ code {font-size:.9em}
 .mast nav,.brand,.links,.github,.actions,.btn,.heading,footer,footer div,.link,.theme {display:flex; align-items:center}
 .mast nav {height:68px; gap:20px; font-size:14px; font-weight:500}
 .brand {margin-right:auto; gap:10px; font:700 20px var(--serif); letter-spacing:-.04em}
+.brand img {border-radius:18.75%; box-shadow:0 0 0 1px var(--line); flex:none}
 .links {gap:26px; color:var(--muted)}
 .links a:hover,.links a[aria-current],.github:hover,.theme:hover,footer a:hover,.matrix a:hover {color:var(--blue)}
 .links a[aria-current] {text-decoration:underline; text-underline-offset:6px}

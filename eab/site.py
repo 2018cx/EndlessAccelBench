@@ -151,7 +151,7 @@ def _effort_badge(effort: str) -> str:
     if not eff:
         return '<span class="effort" data-tier="unreported">—</span>'
     tier = (
-        "ultra" if eff in ("ultra", "max", "extended")
+        "ultra" if eff in ("persistent", "ultra", "ultrathink", "max", "extended")
         else "xhigh" if eff == "xhigh"
         else "high" if eff == "high"
         else "standard"

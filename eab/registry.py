@@ -15,7 +15,7 @@ PROBLEM_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){1,12}$")
 
 RESERVED_MODELS = ("none", "undisclosed")
 NON_TIER_EFFORTS = frozenset({"", "unavailable", "default", "none", "auto"})
-EFFORT_SUFFIX_RE = re.compile(r"-(?:minimal|low|medium|high|xhigh|ultra|max|extended)$")
+EFFORT_SUFFIX_RE = re.compile(r"-(?:minimal|low|medium|high|xhigh|ultra|max|extended|persistent|ultrathink)$")
 IDENTITY_FIELDS = ("harness", "model", "agent")
 RUN_FIELDS = ("reasoning_effort", "primary_model", "run_parameters")
 ATTRIBUTION_FIELDS = (*IDENTITY_FIELDS, *RUN_FIELDS, "runs")
@@ -165,6 +165,8 @@ def effort_rank(effort: Optional[str]) -> int:
         "extended": 8,
         "max": 8,
         "ultra": 9,
+        "ultrathink": 9,
+        "persistent": 10,
     }
     return order.get(normalize_effort(effort), 5)
 

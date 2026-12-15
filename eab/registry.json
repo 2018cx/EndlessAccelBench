@@ -56,7 +56,7 @@
     "dot": {
       "label": "OpenAI Dot",
       "model_opaque": true,
-      "documented_model": "gpt-6-astra",
+      "documented_model": "gpt-6.3-astra",
       "aliases": ["openai dot", "openai-dot", "chatgpt-dot", "dots"]
     }
   },

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, log_progress_pct
 from eab.cli import main as cli_main
-from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS
+from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, lifecycle_by_problem
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.harbor import audit_tbs_quality_gates, parse_toml_simple, sync_task_harbor_files
 from eab.problem import discover_problem_dirs, load_problem, validate_problem
@@ -27,7 +27,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 class TestEndlessAccelBench(unittest.TestCase):
     def test_ten_verified_harbor_tasks_cover_all_tracks_and_balanced_certificates(self) -> None:
         dirs = discover_problem_dirs(REPO_ROOT)
-        self.assertEqual(len(dirs), 10)
+        lifecycle = lifecycle_by_problem(REPO_ROOT)
+        verified = {pid for pid, entry in lifecycle.items() if entry["status"] == "active"}
+        self.assertEqual(len(verified), 10)
+        self.assertLessEqual(verified, {tdir.name for tdir in dirs})
         tracks_seen = set()
         cert_counts: Counter[str] = Counter()
         for tdir in dirs:
@@ -36,8 +39,9 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertEqual(val["problem_id"], tdir.name)
             issues = audit_tbs_quality_gates(tdir, rec.toml_data)
             self.assertEqual(issues, [])
-            tracks_seen.add(rec.track)
-            cert_counts[rec.certificate] += 1
+            if rec.id in verified:
+                tracks_seen.add(rec.track)
+                cert_counts[rec.certificate] += 1
         self.assertEqual(tracks_seen, set(DEFAULT_TRACKS))
         self.assertEqual(dict(cert_counts), {k: 2 for k in CERTIFICATE_TYPES})
         self.assertEqual(audit_suite_integrity(REPO_ROOT), [])
@@ -379,14 +383,18 @@ class TestEndlessAccelBench(unittest.TestCase):
                 work,
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
-            stg_dir = work / "tasks" / "community-staging-task"
+            before = load_benchmark_snapshot(work)
+            active_before = {task["id"] for task in before["active_problems"]}
+            staging_before = {task["id"] for task in before["staging_problems"]}
+            candidate = "community-staging-task"
+            stg_dir = work / "tasks" / candidate
             shutil.copytree(work / "tasks" / "certified-asymmetric-uot", stg_dir)
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["counts"]["active"], 10)
-            self.assertEqual(snap["counts"]["staging"], 1)
+            self.assertEqual({task["id"] for task in snap["active_problems"]}, active_before)
+            self.assertEqual({task["id"] for task in snap["staging_problems"]}, staging_before | {candidate})
             rel_dir = Path(tmp) / "rel"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 10)
+            self.assertEqual(manifest["active_exported"], len(active_before))
             self.assertFalse((rel_dir / "tasks" / "community-staging-task").exists())
 
             html = build_site(work, Path(tmp) / "site").read_text(encoding="utf-8")
@@ -405,8 +413,8 @@ class TestEndlessAccelBench(unittest.TestCase):
             })
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 11)
-            self.assertEqual(snap2["counts"]["staging"], 0)
+            self.assertEqual({task["id"] for task in snap2["active_problems"]}, active_before | {candidate})
+            self.assertEqual({task["id"] for task in snap2["staging_problems"]}, staging_before)
 
     def test_reasoning_effort_and_suite_integrity_audit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

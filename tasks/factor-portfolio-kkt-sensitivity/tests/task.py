@@ -8,13 +8,14 @@ REASONING_EFFORT = "high"
 MODE = "speedup"
 CASES = 4
 ROUNDS = 5
-TIME_LIMIT_S = 30.0
+TIME_LIMIT_S = 35.0
 
 
 def _make_qp(seed, n, k, m_eq, p_shocks):
     rng = np.random.default_rng(seed)
-    d = rng.uniform(0.35, 2.4, size=n)
-    F = rng.standard_normal((n, k)) * 0.42
+    d = rng.uniform(0.25, 2.2, size=n)
+    f_scales = np.geomspace(1.45, 0.22, k)
+    F = (rng.standard_normal((n, k)) * f_scales[None, :]) / np.sqrt(k / 12.0)
     A = np.zeros((m_eq, n), dtype=np.float64)
     A[0] = 1.0
     for r in range(1, m_eq):
@@ -47,13 +48,13 @@ def _make_qp(seed, n, k, m_eq, p_shocks):
 
 
 def generate(seed):
-    n = 1220 if int(seed) % 2 == 0 else 1320
-    return _make_qp(seed, n=n, k=14, m_eq=4, p_shocks=5)
+    n = 2400 if int(seed) % 2 == 0 else 2640
+    return _make_qp(seed, n=n, k=44, m_eq=7, p_shocks=14)
 
 
 def generate_holdout(seed):
-    n = 1740 if int(seed) % 2 == 0 else 1880
-    return _make_qp(seed, n=n, k=18, m_eq=5, p_shocks=6)
+    n = 3400 if int(seed) % 2 == 0 else 3760
+    return _make_qp(seed, n=n, k=56, m_eq=9, p_shocks=20)
 
 
 def verify(inp, out, ref_out):

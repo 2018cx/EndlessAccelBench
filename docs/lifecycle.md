@@ -6,9 +6,9 @@ EndlessAccelBench combines **Endless dynamic rotation** with **versioned suite s
 
 A merged task without a maintainer ruling enters **Staging**. Reviewers run the eight adversarial certificate probes (`eab redteam`), verify that out-of-distribution `generate_holdout` instances block fixed-step or fixed-shape overfitting, and calibrate baseline timing. Use `eab ls --staging` to inspect the queue.
 
-## Verified benchmark (`Suite v0.3`)
+## Verified benchmark (`Suite v0.4`)
 
-Maintainers use `eab verify` to admit a calibrated task and assign Tier 1, 2, or 3. Verified tasks have status `active`. Only active tasks count toward current rankings and appear in the default `eab export` release. When the active task set changes, `suite_version` in `eab.json` advances (`v0.1` → `v0.2` → `v0.3`) and prior suite evaluations are preserved in `evaluations/archive_<version>/` so saved reports always record which exact task suite and hardware host they were scored on.
+Maintainers use `eab verify` to admit a calibrated task and assign Tier 1, 2, or 3. Verified tasks have status `active`. Only active tasks count toward current rankings and appear in the default `eab export` release. When the active task set or baseline calibration changes, `suite_version` in `eab.json` advances (`v0.1` → `v0.2` → `v0.3` → `v0.4`) and prior suite evaluations are preserved in `evaluations/archive_<version>/` so saved reports always record which exact task suite and hardware host they were scored on.
 
 ## Quantitative saturation retirement
 

@@ -32,7 +32,7 @@ DIFFICULTY_TIERS: Dict[str, str] = {
 }
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "suite_version": "v0.3",
+    "suite_version": "v0.4",
     "maintainers": ["@jweihe"],
     "admission": {
         "min_baseline_batch_ms": 15.0,

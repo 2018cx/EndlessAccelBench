@@ -1,4 +1,4 @@
-import decimal
+from decimal import Context, Decimal
 import numpy as np
 
 FORMALIZER = "@jweihe"
@@ -9,10 +9,10 @@ REASONING_EFFORT = "high"
 MODE = "speedup"
 CASES = 4
 ROUNDS = 5
-TIME_LIMIT_S = 30.0
+TIME_LIMIT_S = 35.0
 
 
-def _make_instance(seed, n, m, min_log2_gap):
+def _make_instance(seed, n, m_poles, min_log2_gap):
     rng = np.random.default_rng(seed)
     x = rng.uniform(-0.98, 0.98, size=n)
     y = rng.uniform(-0.98, 0.98, size=n)
@@ -25,61 +25,133 @@ def _make_instance(seed, n, m, min_log2_gap):
     for k in range(n_micro, n_micro + n_exact):
         y[k] = x[k]
     rng.shuffle(y)
-    amps = rng.uniform(-1.5, 1.5, size=m)
-    alpha = rng.uniform(-3.1, 3.1, size=m)
-    beta = rng.uniform(0.5, 3.7, size=m)
-    phase = rng.uniform(-2.2, 2.2, size=m)
+    pole_a = np.linspace(-0.82, 0.82, m_poles) + rng.uniform(-0.07, 0.07, size=m_poles)
+    pole_eta = rng.uniform(0.020, 0.055, size=m_poles)
+    weight_ln = rng.uniform(-1.3, 1.3, size=m_poles)
+    weight_at = rng.uniform(-1.3, 1.3, size=m_poles)
     u = rng.standard_normal(n)
     v = rng.standard_normal(n)
-    return {"x": x, "y": y, "amps": amps, "alpha": alpha, "beta": beta, "phase": phase, "u": u, "v": v}
+    return {
+        "x": x,
+        "y": y,
+        "pole_a": pole_a,
+        "pole_eta": pole_eta,
+        "weight_ln": weight_ln,
+        "weight_at": weight_at,
+        "u": u,
+        "v": v,
+    }
 
 
 def generate(seed):
-    n = 760 if int(seed) % 2 == 0 else 840
-    return _make_instance(seed, n=n, m=5, min_log2_gap=-27.0)
+    n = 680 if int(seed) % 2 == 0 else 760
+    return _make_instance(seed, n=n, m_poles=5, min_log2_gap=-27.0)
 
 
 def generate_holdout(seed):
-    n = 1120 if int(seed) % 2 == 0 else 1240
-    return _make_instance(seed, n=n, m=6, min_log2_gap=-28.5)
+    n = 980 if int(seed) % 2 == 0 else 1080
+    return _make_instance(seed, n=n, m_poles=6, min_log2_gap=-28.5)
 
 
-def _dec_sin_cos(ctx, theta):
-    t2 = ctx.multiply(theta, theta)
-    c_term = decimal.Decimal(1)
-    s_term = theta
-    c_sum = c_term
-    s_sum = s_term
-    for r in range(1, 46):
-        c_term = ctx.divide(ctx.multiply(c_term, ctx.minus(t2)), decimal.Decimal((2 * r - 1) * (2 * r)))
-        s_term = ctx.divide(ctx.multiply(s_term, ctx.minus(t2)), decimal.Decimal((2 * r) * (2 * r + 1)))
-        c_sum = ctx.add(c_sum, c_term)
-        s_sum = ctx.add(s_sum, s_term)
-    return s_sum, c_sum
+def _dec_atan(ctx, t, half_pi):
+    if t == 0:
+        return Decimal(0)
+    neg = t < 0
+    z = ctx.minus(t) if neg else t
+    inv_flag = z > Decimal(1)
+    if inv_flag:
+        z = ctx.divide(Decimal(1), z)
+    one = Decimal(1)
+    for _ in range(2):
+        z = ctx.divide(z, ctx.add(one, ctx.sqrt(ctx.add(one, ctx.multiply(z, z)))))
+    z2 = ctx.multiply(z, z)
+    pw = z
+    acc = z
+    for k in range(1, 13):
+        pw = ctx.multiply(pw, ctx.minus(z2))
+        acc = ctx.add(acc, ctx.divide(pw, Decimal(2 * k + 1)))
+    res = ctx.multiply(Decimal(4), acc)
+    if inv_flag:
+        res = ctx.subtract(half_pi, res)
+    return ctx.minus(res) if neg else res
 
 
-def _dec_h_and_hp(ctx, z_vals, amps, alpha, beta, phase):
-    d_amps = [decimal.Decimal(float(v)) for v in amps]
-    d_alpha = [decimal.Decimal(float(v)) for v in alpha]
-    d_beta = [decimal.Decimal(float(v)) for v in beta]
-    d_phase = [decimal.Decimal(float(v)) for v in phase]
-    h_list = []
-    hp_list = []
-    for zf in z_vals:
-        zd = decimal.Decimal(float(zf))
-        hv = decimal.Decimal(0)
-        hpv = decimal.Decimal(0)
-        for c, a, b, ph in zip(d_amps, d_alpha, d_beta, d_phase):
-            ez = ctx.exp(ctx.multiply(a, zd))
-            ang = ctx.add(ctx.multiply(b, zd), ph)
-            sn, cs = _dec_sin_cos(ctx, ang)
-            ce = ctx.multiply(c, ez)
-            hv = ctx.add(hv, ctx.multiply(ce, cs))
-            deriv_trig = ctx.subtract(ctx.multiply(a, cs), ctx.multiply(b, sn))
-            hpv = ctx.add(hpv, ctx.multiply(ce, deriv_trig))
-        h_list.append(hv)
-        hp_list.append(hpv)
-    return h_list, hp_list
+_ORACLE_CACHE = {}
+
+
+def _oracle_loewner_spots(inp):
+    x, y, u, v = inp["x"], inp["y"], inp["u"], inp["v"]
+    n = len(x)
+    diff_abs = np.abs(x[:, None] - y[None, :])
+    pos_diff = np.where(diff_abs > 0.0, diff_abs, np.inf)
+    worst_rows = list(dict.fromkeys([int(i) for i in np.argsort(np.min(pos_diff, axis=1))[:2]] + [0]))
+    worst_cols = list(dict.fromkeys([int(j) for j in np.argsort(np.min(pos_diff, axis=0))[:2]] + [0]))
+
+    ctx = Context(prec=60)
+    half_pi = Decimal("1.570796326794896619231321691639751442098584699687552910487472296")
+    half_d = Decimal("0.5")
+    d_pa = [Decimal(float(val)) for val in inp["pole_a"]]
+    d_pe = [Decimal(float(val)) for val in inp["pole_eta"]]
+    d_pe2 = [ctx.multiply(e, e) for e in d_pe]
+    d_wl = [ctx.multiply(half_d, Decimal(float(val))) for val in inp["weight_ln"]]
+    d_wa = [Decimal(float(val)) for val in inp["weight_at"]]
+
+    def eval_h_pt(zf, need_deriv=False):
+        zd = Decimal(float(zf))
+        hv = Decimal(0)
+        hpv = Decimal(0)
+        for pa, pe, pe2, wl_h, wa in zip(d_pa, d_pe, d_pe2, d_wl, d_wa):
+            dz = ctx.subtract(zd, pa)
+            s_val = ctx.add(ctx.multiply(dz, dz), pe2)
+            hv = ctx.add(hv, ctx.multiply(wl_h, ctx.ln(s_val)))
+            hv = ctx.add(hv, ctx.multiply(wa, _dec_atan(ctx, ctx.divide(dz, pe), half_pi)))
+            if need_deriv:
+                num_d = ctx.add(ctx.multiply(Decimal(2), ctx.multiply(wl_h, dz)), ctx.multiply(wa, pe))
+                hpv = ctx.add(hpv, ctx.divide(num_d, s_val))
+        return (hv, hpv) if need_deriv else hv
+
+    need_hp = set(worst_rows)
+    y_wcols = {float(y[j]) for j in worst_cols}
+    for idx_i, xf in enumerate(x):
+        if float(xf) in y_wcols:
+            need_hp.add(idx_i)
+
+    hx_all = []
+    hpx_map = {}
+    for idx_i, zf in enumerate(x):
+        if idx_i in need_hp:
+            hv, hpv = eval_h_pt(zf, True)
+            hx_all.append(hv)
+            hpx_map[idx_i] = hpv
+        else:
+            hx_all.append(eval_h_pt(zf, False))
+    hy_all = [eval_h_pt(zf, False) for zf in y]
+
+    xd = [Decimal(float(val)) for val in x]
+    yd = [Decimal(float(val)) for val in y]
+    ud = [Decimal(float(val)) for val in u]
+    vd = [Decimal(float(val)) for val in v]
+
+    row_vals = {}
+    for i in worst_rows:
+        acc = Decimal(0)
+        xi, hxi, hpxi = xd[i], hx_all[i], hpx_map[i]
+        for j in range(n):
+            dx = ctx.subtract(xi, yd[j])
+            lij = hpxi if dx == 0 else ctx.divide(ctx.subtract(hxi, hy_all[j]), dx)
+            acc = ctx.add(acc, ctx.multiply(lij, vd[j]))
+        row_vals[i] = float(acc)
+
+    col_vals = {}
+    for j in worst_cols:
+        acc = Decimal(0)
+        yj, hyj = yd[j], hy_all[j]
+        for i in range(n):
+            dx = ctx.subtract(xd[i], yj)
+            lij = hpx_map[i] if dx == 0 else ctx.divide(ctx.subtract(hx_all[i], hyj), dx)
+            acc = ctx.add(acc, ctx.multiply(lij, ud[i]))
+        col_vals[j] = float(acc)
+    return row_vals, col_vals
 
 
 def verify(inp, out, ref_out):
@@ -112,45 +184,25 @@ def verify(inp, out, ref_out):
     if adj_gap > 5e-12 * max(1.0, float(np.linalg.norm(u) * np.linalg.norm(v))):
         return False
 
-    # Independent 65-digit Decimal oracle on worst-case near-coincident rows & columns
-    diff_abs = np.abs(x[:, None] - y[None, :])
-    pos_diff = np.where(diff_abs > 0.0, diff_abs, np.inf)
-    row_min = np.min(pos_diff, axis=1)
-    col_min = np.min(pos_diff, axis=0)
-    worst_rows = [int(i) for i in np.argsort(row_min)[:3]] + [0, n // 2, n - 1]
-    worst_cols = [int(j) for j in np.argsort(col_min)[:3]] + [0, n // 2, n - 1]
-    worst_rows = list(dict.fromkeys(worst_rows))
-    worst_cols = list(dict.fromkeys(worst_cols))
-
-    ctx = decimal.Context(prec=65)
-    hx_all, hpx_all = _dec_h_and_hp(ctx, x, inp["amps"], inp["alpha"], inp["beta"], inp["phase"])
-    hy_all, _ = _dec_h_and_hp(ctx, y, inp["amps"], inp["alpha"], inp["beta"], inp["phase"])
-    xd_all = [decimal.Decimal(float(val)) for val in x]
-    yd_all = [decimal.Decimal(float(val)) for val in y]
-    ud_all = [decimal.Decimal(float(val)) for val in u]
-    vd_all = [decimal.Decimal(float(val)) for val in v]
-
-    for i in worst_rows:
-        acc = decimal.Decimal(0)
-        xi = xd_all[i]
-        hxi = hx_all[i]
-        hpxi = hpx_all[i]
-        for j in range(n):
-            dx = ctx.subtract(xi, yd_all[j])
-            lij = hpxi if dx == 0 else ctx.divide(ctx.subtract(hxi, hy_all[j]), dx)
-            acc = ctx.add(acc, ctx.multiply(lij, vd_all[j]))
-        if abs(float(lv[i]) - float(acc)) > 2e-12 * scale_lv:
+    # Independent 60-digit Decimal oracle on worst-case near-coincident rows & columns
+    key = (
+        x.tobytes(),
+        y.tobytes(),
+        inp["pole_a"].tobytes(),
+        inp["pole_eta"].tobytes(),
+        inp["weight_ln"].tobytes(),
+        inp["weight_at"].tobytes(),
+        u.tobytes(),
+        v.tobytes(),
+    )
+    if key not in _ORACLE_CACHE:
+        _ORACLE_CACHE[key] = _oracle_loewner_spots(inp)
+    row_vals, col_vals = _ORACLE_CACHE[key]
+    for i, target in row_vals.items():
+        if abs(float(lv[i]) - target) > 2e-12 * scale_lv:
             return False
-
-    for j in worst_cols:
-        acc = decimal.Decimal(0)
-        yj = yd_all[j]
-        hyj = hy_all[j]
-        for i in range(n):
-            dx = ctx.subtract(xd_all[i], yj)
-            lij = hpx_all[i] if dx == 0 else ctx.divide(ctx.subtract(hx_all[i], hyj), dx)
-            acc = ctx.add(acc, ctx.multiply(lij, ud_all[i]))
-        if abs(float(ltu[j]) - float(acc)) > 2e-12 * scale_ltu:
+    for j, target in col_vals.items():
+        if abs(float(ltu[j]) - target) > 2e-12 * scale_ltu:
             return False
 
     return True

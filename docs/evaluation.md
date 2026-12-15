@@ -5,7 +5,7 @@ You can evaluate a full coding agent in Harbor (`1 CPU` Docker container) or tes
 ## 1. How scoring works
 
 - **Raw speedup (×)** — How many times faster `solution.py` runs than `baseline.py` (median ratio across paired interleaved A/B trials on out-of-distribution hidden holdout inputs, with cyclic GC isolated between batches and interquartile dispersion `iqr_speedup` recorded). For tasks with multiple size/regime groups, the slowest group median counts so solvers cannot game only easy inputs. Failed math checks (or unseen randomized OOD canary failures) score `0.00×`.
-- **Avg speedup (×, primary rank)** — Geometric mean of `max(1.00, speedup)` across all verified tasks in the active suite (`Suite v0.3`). Because geometric mean depends only on paired baseline-vs-solution ratios, model rankings never suffer retroactive rank reversal when `S*` rises.
+- **Avg speedup (×, primary rank)** — Geometric mean of `max(1.00, speedup)` across all verified tasks in the active suite (`Suite v0.4`). Because geometric mean depends only on paired baseline-vs-solution ratios, model rankings never suffer retroactive rank reversal when `S*` rises.
 - **Current record (S*)** — The fastest verified speedup achieved on that task across saved evaluations and arena submissions (at least `1.00×`).
 - **Log progress to S* (%)** — Average of `100 × max(0, min(1, ln(speedup) / ln(S*)))` across verified tasks. Any attempt at or slower than the baseline (`≤ 1.00×`) strictly earns `0%`; matching `S*` earns `100%`.
 

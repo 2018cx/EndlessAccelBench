@@ -27,14 +27,14 @@ def _make_hub_instance(seed, n_items, n_hubs):
     hubs = rng.integers(-5000, 5001, size=(n_hubs, 3))
     jitter = rng.integers(0, 1600, size=(n_items, n_hubs))
     W = (np.sum(np.abs(pts[:, None, :] - hubs[None, :, :]), axis=2) + jitter).astype(np.int64)
-    raw = rng.uniform(0.55, 1.55, size=n_hubs)
-    caps = np.maximum(2, np.floor(raw / raw.sum() * n_items).astype(np.int64))
+    raw = rng.uniform(0.45, 1.65, size=n_hubs)
+    caps = np.maximum(4, np.floor(raw / raw.sum() * n_items).astype(np.int64))
     diff = n_items - int(caps.sum())
     if diff >= 0:
         caps[0] += diff
     else:
         for j in np.argsort(-caps):
-            take = min(-diff, int(caps[j]) - 2)
+            take = min(-diff, int(caps[j]) - 4)
             caps[j] -= take
             diff += take
             if diff == 0:
@@ -43,8 +43,8 @@ def _make_hub_instance(seed, n_items, n_hubs):
 
 
 def generate(seed):
-    n = 1520 if int(seed) % 2 == 0 else 1660
-    return _make_hub_instance(seed, n_items=n, n_hubs=14)
+    n = 920 if int(seed) % 2 == 0 else 1040
+    return _make_hub_instance(seed, n_items=n, n_hubs=30)
 
 
 

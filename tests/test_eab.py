@@ -120,7 +120,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["suite_version"], "v0.3")
+            self.assertEqual(snap["suite_version"], "v0.4")
             self.assertEqual(snap["counts"]["active"], 10)
             self.assertEqual(snap["counts"]["tracks_covered"], 6)
             self.assertEqual(snap["counts"]["retired"], 0)
@@ -234,7 +234,8 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn('data-tier="high">high</span>', home)
             self.assertIn('data-tier="standard">medium</span>', home)
             loewner_limit = snap["task_limits"]["confluent-loewner-kernel-matvec"]
-            self.assertGreaterEqual(loewner_limit, 2510.662)
+            self.assertGreaterEqual(loewner_limit, 90.0)
+            self.assertLess(loewner_limit, 250.0)
             self.assertIn(f"{loewner_limit:.3f}×", home)
             pid = "decaying-causal-attention-v2"
             limit = snap["task_limits"][pid]

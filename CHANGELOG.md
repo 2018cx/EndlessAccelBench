@@ -2,6 +2,17 @@
 
 EndlessAccelBench uses **versioned suite snapshots (`suite_version` in `eab.json`)** alongside **Endless dynamic saturation rotation** so model and harness evaluations remain strictly comparable across benchmark updates. Historical evaluation JSONs from earlier suites are preserved untouched under `evaluations/archive_<version>/`.
 
+## Suite `v0.4` (2026-12-15) — Strong-Baseline & Timer-Jitter Recalibration
+
+### Changed
+- **Eliminated baseline anti-patterns & sub-millisecond timer jitter across 6 tasks** (archiving `Suite v0.3` blind evaluations in `evaluations/archive_v0.3/`):
+  - `confluent-loewner-kernel-matvec`: Replaced the globally smooth entire exponential-trigonometric transfer function (which admitted a `1.13 ms` global rank-34 polynomial shortcut) with a near-singular **Kramers–Kronig logarithmic-arctangent dispersion** kernel (`η_m ∈ [0.02, 0.055]`), requiring true 1D hierarchical/multipole far-field separation plus cancellation-free near-field evaluation.
+  - `factor-portfolio-kkt-sensitivity`: Upgraded `baseline.py` from `O(N³)` dense LAPACK Cholesky to a strictly matrix-free `O(N K)` symmetrically diagonal-scaled batched Conjugate Gradient Primal-Dual Interior-Point solver (`N = 3400–3760, K = 56, P = 20`).
+  - `capacitated-hub-assignment-potentials`: Replaced `np.repeat(W, cap)` `N × N` bipartite expansion in `baseline.py` with a compact `(N, M)` Successive Shortest Path solver directly on the `M`-hub exchange graph (`M = 30–42`).
+  - `multiscale-matern-gp-loglik`: Upgraded `baseline.py` from `O(N³)` dense double-double Cholesky to an `O(N M²)` 106-bit double-double continuous-time CAR(2) state-space Kalman filter (`N = 560–640, M = 4`).
+  - `irregular-weighted-trend-filtering`: Upgraded `baseline.py` to vectorized multi-channel **Jacobi diagonal-preconditioned** adaptive-restart Dual FISTA across `C = 4–6` heteroscedastic channels.
+  - `biharmonic-saddle-sensitivity`: Rebalanced 2D plate dimensions (`94 × 90` / `98 × 94`) against patch/constraint/sensitivity ranks (`r = 13, m = 8, p = 10`) so fast spectral Schur solvers operate well above Python module-invocation noise (`> 15 ms` per batch).
+
 ## Suite `v0.3` (2026-12-15) — 10 Verified Tasks · Balanced 6/6 Tracks & 5/5 Certificates
 
 ### Added

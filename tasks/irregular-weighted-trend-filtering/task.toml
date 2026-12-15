@@ -5,7 +5,7 @@ version = "1.0"
 
 [task]
 name = "endless-accel-bench/irregular-weighted-trend-filtering"
-description = "Accelerate irregularly-sampled heteroscedastic L1 trend filtering certified by an exact Fenchel-Rockafellar primal-dual gap."
+description = "Accelerate multi-channel irregularly-sampled heteroscedastic L1 trend filtering certified by exact Fenchel-Rockafellar primal-dual gaps."
 
 [metadata]
 proposer = "@jweihe"

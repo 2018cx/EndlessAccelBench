@@ -21,10 +21,10 @@
 
 Each task gives an AI agent a clean **`1.00×` NumPy/SciPy baseline** inside a single-CPU [Harbor](https://harborframework.com/) container. The agent writes a faster `/app/solution.py`, and a strict **self-verifying mathematical certificate** checks its answers on public, out-of-distribution hidden holdout, and unseen randomized canary inputs.
 
-- **Pure algorithmic speedup, not GPU or infra tuning** — Runs on `1 CPU` with no GPU, no multi-threading (`workers=` / `set_num_threads` blocked), and no Cython/Numba. Speedups of `10×–2,500×+` come from deeper mathematics and better algorithms, not hardware or distributed-training tricks.
-- **Clean `1.00×` baselines, not slow toy loops** — Every baseline is already vectorized NumPy/SciPy (including compiled LAPACK dense Cholesky, SuperLU, and C++ Jonker–Volgenant bipartite matching). Simple loop-unrolling or textbook one-liners cannot win.
-- **Exact math certificates, 8-probe red-teaming & OOD holdouts** — Answers must satisfy primal-dual gaps, exact integer complementary slackness, KKT + implicit-differentiation residuals, algebraic invariants, or 60–65 digit `Decimal` oracles, validated by 8 adversarial fault-injection probes (including per-field partial corruption) and larger out-of-distribution holdout regimes.
-- **Endless rotation & versioned suites** — New tasks calibrate in **Staging** before entering the **Verified** leaderboard (`Suite v0.3`), and **Retire** once ≥ 3 model families saturate near the hardware floor.
+- **Pure algorithmic speedup, not GPU or infra tuning** — Runs on `1 CPU` with no GPU, no multi-threading (`workers=` / `set_num_threads` blocked), and no Cython/Numba. Speedups of `10×–195×` come from deeper mathematics and better algorithms, not hardware or distributed-training tricks.
+- **Strong `1.00×` baselines, not slow toy loops** — Every baseline is already vectorized NumPy/SciPy (including matrix-free diagonally scaled Conjugate Gradient IPM, `O(N)` 106-bit double-double state-space Kalman filtering, SuperLU sparse KKT factorizations, compact `(N, M)` exchange-graph shortest paths, and Jacobi-preconditioned FISTA). Simple loop-unrolling or textbook one-liners cannot win.
+- **Exact math certificates, 8-probe red-teaming & OOD holdouts** — Answers must satisfy primal-dual gaps, exact integer complementary slackness, KKT + implicit-differentiation residuals, algebraic invariants, or 56–60 digit `Decimal` oracles, validated by 8 adversarial fault-injection probes (including per-field partial corruption) and larger out-of-distribution holdout regimes.
+- **Endless rotation & versioned suites** — New tasks calibrate in **Staging** before entering the **Verified** leaderboard (`Suite v0.4`), and **Retire** once ≥ 3 model families saturate near the hardware floor.
 
 ## Quickstart
 
@@ -48,13 +48,13 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 
 ## Controlled blind evaluations
 
-**Suite v0.3 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every run started from the `1.00×` baseline in an isolated air-gapped workspace and was graded on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (`100%` certificate pass rate across all 30 submissions; historical `v0.1` and `v0.2` sweeps are archived in [`evaluations/`](evaluations/)). Each `(model, thinking effort)` configuration is ranked by **Avg speedup**:
+**Suite v0.4 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every run started from the strengthened `1.00×` baseline in an isolated air-gapped workspace and was graded on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (`100%` certificate pass rate across all 30 submissions; historical `v0.1`, `v0.2`, and `v0.3` sweeps are archived in [`evaluations/`](evaluations/)). Each `(model, thinking effort)` configuration is ranked by **Avg speedup**:
 
 | Model | Effort | Harness | Avg speedup | Log progress to S* | Peak | Limits held | Valid |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `gpt-6.3-astra` | `xhigh` | Codex | **154.50×** | **96.4%** | **2510.66×** | **7** | 10/10 |
-| `gpt-6.3-astra` | `medium` | Codex | 78.33× | 83.6% | 970.46× | 1 | 10/10 |
-| `gemini-4-carbon` | `high` | Antigravity | 54.17× | 76.0% | 1493.50× | 1 | 10/10 |
+| `gpt-6.3-astra` | `xhigh` | Codex | **59.68×** | **97.8%** | **194.92×** | **5** | 10/10 |
+| `gpt-6.3-astra` | `medium` | Codex | 49.25× | 92.9% | 137.01× | 3 | 10/10 |
+| `gemini-4-carbon` | `high` | Antigravity | 25.49× | 76.5% | 89.74× | 1 | 10/10 |
 
 [See per-task matrix](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Frozen evaluation JSONs](evaluations/) · [Arena records](maintainers/records.json) · [Suite changelog](CHANGELOG.md)
 
@@ -63,20 +63,20 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 - **`S*` (current record)** — Fastest verified speedup on that task across blind runs and arena submissions.
 - **Log progress to `S*` (`%`)** — Average of `100 × max(0, min(1, ln(S) / ln(S*)))` across verified tasks (`≤ 1.00×` strictly scores `0%`; matching `S*` scores `100%`).
 
-## Verified tasks (`Suite v0.3`)
+## Verified tasks (`Suite v0.4`)
 
 | Task | Track | Math certificate | Baseline | Current record S* |
 | :--- | :--- | :--- | ---: | ---: |
-| [Near-confluent Loewner operator matvec](tasks/confluent-loewner-kernel-matvec/) | `sequence-matrix-kernels` | 65-digit Decimal oracle + adjoint invariant (`≤ 2 × 10⁻¹²`) | 1.00× | **2510.662×** |
-| [Multi-factor portfolio QP & sensitivity](tasks/factor-portfolio-kkt-sensitivity/) | `convex-optimal-transport` | Primal-dual KKT + implicit shock Jacobian (`≤ 10⁻¹⁰`) | 1.00× | **1058.242×** |
-| [Capacitated hub assignment & potentials](tasks/capacitated-hub-assignment-potentials/) | `graph-combinatorial` | Exact integer capacity + zero-gap LP potentials | 1.00× | **411.360×** |
-| [Multiscale Matérn-3/2 GP log-likelihood](tasks/multiscale-matern-gp-loglik/) | `signal-statistics` | 60-digit Decimal Kalman oracle (`≤ 2 × 10⁻¹¹`) | 1.00× | **334.366×** |
-| [Irregular weighted L1 trend filtering](tasks/irregular-weighted-trend-filtering/) | `signal-statistics` | Fenchel–Rockafellar box-dual gap (`≤ 10⁻⁹ × scale`) | 1.00× | **320.972×** |
-| [Biharmonic clamped-plate saddle sensitivity](tasks/biharmonic-saddle-sensitivity/) | `linear-algebra-pde` | Saddle KKT + implicit Jacobian residual (`≤ 10⁻¹⁰`) | 1.00× | **148.729×** |
-| [Prime-field recurrence synthesis & forecast](tasks/prime-field-recurrence-forecast/) | `algebra-geometry-coding` | Minimal monic annihilator + O(10¹⁷) shift invariant | 1.00× | **60.540×** |
+| [Multi-factor portfolio QP & sensitivity](tasks/factor-portfolio-kkt-sensitivity/) | `convex-optimal-transport` | Primal-dual KKT + implicit shock Jacobian (`≤ 10⁻¹⁰`) | 1.00× | **194.919×** |
+| [Multi-channel irregular L1 trend filtering](tasks/irregular-weighted-trend-filtering/) | `signal-statistics` | Fenchel–Rockafellar box-dual gap (`≤ 10⁻⁹ × scale`) | 1.00× | **137.010×** |
+| [Kramers–Kronig Loewner operator matvec](tasks/confluent-loewner-kernel-matvec/) | `sequence-matrix-kernels` | 60-digit Decimal oracle + adjoint invariant (`≤ 2 × 10⁻¹²`) | 1.00× | **97.204×** |
+| [Biharmonic clamped-plate saddle sensitivity](tasks/biharmonic-saddle-sensitivity/) | `linear-algebra-pde` | Saddle KKT + implicit Jacobian residual (`≤ 10⁻¹⁰`) | 1.00× | **89.739×** |
+| [Prime-field recurrence synthesis & forecast](tasks/prime-field-recurrence-forecast/) | `algebra-geometry-coding` | Minimal monic annihilator + O(10¹⁷) shift invariant | 1.00× | **79.714×** |
 | [Decaying causal attention v2](tasks/decaying-causal-attention-v2/) | `sequence-matrix-kernels` | Exact RoPE Taylor operator error (`≤ 10⁻⁹`) | 1.00× | **52.510×** |
-| [Asymmetric unbalanced optimal transport](tasks/certified-asymmetric-uot/) | `convex-optimal-transport` | Fenchel–Rockafellar primal-dual KL gap (`≤ 10⁻¹¹ × scale`) | 1.00× | **30.463×** |
-| [Exact minimum cycle mean & potentials](tasks/minimum-cycle-mean-potentials/) | `graph-combinatorial` | Exact integer cycle + complementary-slackness potentials | 1.00× | **26.420×** |
+| [Capacitated hub assignment & potentials](tasks/capacitated-hub-assignment-potentials/) | `graph-combinatorial` | Exact integer capacity + zero-gap LP potentials | 1.00× | **47.333×** |
+| [Exact minimum cycle mean & potentials](tasks/minimum-cycle-mean-potentials/) | `graph-combinatorial` | Exact integer cycle + complementary-slackness potentials | 1.00× | **39.010×** |
+| [Multiscale Matérn-3/2 GP log-likelihood](tasks/multiscale-matern-gp-loglik/) | `signal-statistics` | 56-digit Decimal Kalman oracle (`≤ 2 × 10⁻¹¹`) | 1.00× | **30.127×** |
+| [Asymmetric unbalanced optimal transport](tasks/certified-asymmetric-uot/) | `convex-optimal-transport` | Fenchel–Rockafellar primal-dual KL gap (`≤ 10⁻¹¹ × scale`) | 1.00× | **26.351×** |
 
 ## Contribute a task
 

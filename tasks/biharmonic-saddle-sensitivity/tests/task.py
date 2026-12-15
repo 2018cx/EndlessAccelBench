@@ -39,15 +39,15 @@ def _make_instance(seed, nx, ny, r, m, p):
 
 
 def generate(seed):
-    dims = [(82, 76), (86, 80)]
+    dims = [(74, 70), (78, 74)]
     nx, ny = dims[int(seed) % 2]
-    return _make_instance(seed, nx, ny, r=5, m=4, p=5)
+    return _make_instance(seed, nx, ny, r=10, m=6, p=8)
 
 
 def generate_holdout(seed):
-    dims = [(98, 92), (104, 96)]
+    dims = [(94, 90), (98, 94)]
     nx, ny = dims[int(seed) % 2]
-    return _make_instance(seed, nx, ny, r=7, m=5, p=6)
+    return _make_instance(seed, nx, ny, r=13, m=8, p=10)
 
 
 def _apply_laplacian_2d(X, nx, ny):
@@ -62,7 +62,7 @@ def _apply_laplacian_2d(X, nx, ny):
 
 
 def verify(inp, out, ref_out):
-    if not isinstance(out, dict):
+    if not isinstance(out, dict) or set(out.keys()) != {"u", "lam", "du", "dlam"}:
         return False
     nx, ny = int(inp["nx"]), int(inp["ny"])
     n = nx * ny

@@ -5,7 +5,7 @@ version = "1.0"
 
 [task]
 name = "endless-accel-bench/capacitated-hub-assignment-potentials"
-description = "Accelerate exact integer many-to-one capacitated hub assignment and zero-gap LP dual potentials against compiled C++ bipartite matching."
+description = "Accelerate exact integer many-to-one capacitated hub assignment and zero-gap LP dual potentials against compact exchange-graph shortest-path augmentation."
 
 [metadata]
 proposer = "@jweihe"

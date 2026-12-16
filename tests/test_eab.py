@@ -220,9 +220,9 @@ class TestEndlessAccelBench(unittest.TestCase):
             for slug in ("contributing", "evaluation", "lifecycle"):
                 self.assertIn(f'<article id="{slug}">', docs)
             for heading in ("Task Proposers", "Limit Holders", "What makes a good task?",
-                            "5 automated checks", "8 red-team probes", "Technical Report co-authorship"):
+                            "5 admission gates", "8 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
-            self.assertIn("overall verified contribution scope", people)
+            self.assertIn("2 or more tasks promoted to Verified", people)
             # Open-arena solver submitted average (sqrt(52.51 * 18.365) = 31.05x) is reported cleanly without 1.00x dilution
             self.assertIn("31.05×", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
@@ -255,11 +255,13 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn(f"{att_sp:.3f}×<small>{log_progress_pct(att_sp, limit):.1f}%</small>", home)
             for task in snap["problems"]:
                 folder = out / task["dir"]
-                for src in ("task.toml", "README.md", "instruction.md", "environment/baseline.py", "tests/task.py"):
+                base_src = "environment/baseline.cpp" if task.get("stack") == "cpp17" else "environment/baseline.py"
+                for src in ("task.toml", "README.md", "instruction.md", base_src, "tests/task.py"):
                     name = Path(src).name
                     self.assertEqual((REPO_ROOT / task["dir"] / src).read_bytes(), (folder / name).read_bytes())
                     self.assertIn(f'{task["dir"]}/{name}', llms)
                 self.assertFalse((folder / "solution.py").exists())
+                self.assertFalse((folder / "solution.cpp").exists())
 
     def test_site_empty_blind_board_and_escaped_content(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -509,6 +511,70 @@ class TestEndlessAccelBench(unittest.TestCase):
             )
             ev_bad = evaluate_solution(rec, overfit_sol, "overfit.py", min_step=0.0)
             self.assertFalse(ev_bad["certificate_passed"])
+
+    def test_cpp17_locked_stack_lint_security_and_new_tasks_staging(self) -> None:
+        from eab.cpp17 import lint_cpp17_source
+
+        for bad_cpp in (
+            "#include <thread>\nint main() { return 0; }\n",
+            "#include <omp.h>\nint main() { return 0; }\n",
+            '#pragma GCC optimize("Ofast")\nint main() { return 0; }\n',
+            '#include <fstream>\nint main() { return 0; }\n',
+            '#include <cstdio>\nint main() { fopen("/tests/task.py", "r"); return 0; }\n',
+        ):
+            with self.assertRaises(ValueError):
+                lint_cpp17_source(bad_cpp, "bad.cpp")
+
+        # Both flagship multi-scale tasks load cleanly with provenance and progressive scale groups
+        mcf = load_problem(REPO_ROOT / "tasks" / "mincost-circulation-potentials")
+        self.assertEqual(mcf.stack, "cpp17")
+        self.assertEqual(mcf.timing_groups, ("time_expanded_logistics", "congested_hub_routing"))
+        self.assertIn("Goldberg", mcf.provenance)
+        mcf_val = validate_problem(mcf, run_bench=True, min_baseline_batch_s=0.0)
+        self.assertTrue(mcf_val["worked_sample_verified"])
+
+        eit = load_problem(REPO_ROOT / "tasks" / "eit-adjoint-tomography")
+        self.assertEqual(eit.stack, "python")
+        self.assertEqual(eit.timing_groups, ("moderate_contrast", "anisotropic_high_contrast"))
+        self.assertIn("Somersalo", eit.provenance)
+        eit_val = validate_problem(eit, run_bench=True, min_baseline_batch_s=0.0)
+        self.assertTrue(eit_val["worked_sample_verified"])
+
+        # Corrupting worked_sample() expected answer is caught automatically by validate_problem (`eab check`)
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_dir = Path(tmp) / "eit-adjoint-tomography"
+            shutil.copytree(REPO_ROOT / "tasks" / "eit-adjoint-tomography", bad_dir)
+            bad_task = bad_dir / "tests" / "task.py"
+            bad_task.write_text(
+                bad_task.read_text(encoding="utf-8").replace("4.0 / 9.0", "0.4"),
+                encoding="utf-8",
+            )
+            sync_task_harbor_files(bad_dir)
+            with self.assertRaises(Exception) as ctx:
+                validate_problem(load_problem(bad_dir), run_bench=True, min_baseline_batch_s=0.0)
+            self.assertIn("worked_sample()", str(ctx.exception))
+
+    def test_review_closes_external_solver_prs_and_enforces_serial_provenance(self) -> None:
+        from eab.review import review_pull_request
+
+        with patch(
+            "eab.review._changed_files",
+            return_value=["tasks/certified-asymmetric-uot/solution/solution.py"],
+        ), patch("eab.review._file_at_ref", return_value="version = '1.0'\n"):
+            verdict = review_pull_request(REPO_ROOT, "origin/main", author="external-contributor")
+        self.assertFalse(verdict["ok"])
+        self.assertTrue(any("External solver PRs" in e for e in verdict["errors"]))
+
+        with patch(
+            "eab.review._changed_files",
+            return_value=[
+                "tasks/mincost-circulation-potentials/task.toml",
+                "tasks/eit-adjoint-tomography/task.toml",
+            ],
+        ), patch("eab.review._file_at_ref", return_value=None):
+            verdict2 = review_pull_request(REPO_ROOT, "origin/main", author="external-contributor")
+        self.assertFalse(verdict2["ok"])
+        self.assertTrue(any("Serial review policy" in e for e in verdict2["errors"]))
 
 
 if __name__ == "__main__":

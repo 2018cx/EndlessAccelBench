@@ -674,6 +674,8 @@ def load_benchmark_snapshot(repo_root: Path) -> Dict[str, Any]:
             "id": rec.id,
             "dir": f"tasks/{rec.id}",
             "harbor_format": True,
+            "stack": rec.stack,
+            "provenance": rec.provenance,
             "title": rec.title,
             "description": rec.description,
             "statement": rec.readme_body,

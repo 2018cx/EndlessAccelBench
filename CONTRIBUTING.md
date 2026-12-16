@@ -1,28 +1,43 @@
 # Contributing to EndlessAccelBench
 
-Thank you for contributing to **EndlessAccelBench**! We welcome two kinds of community contributions:
+Thank you for contributing to **EndlessAccelBench**! Community contributions focus on **original, real-world certified algorithmic tasks (`tasks/<task-id>/`)**.
 
-1. **Original Certified Algorithmic Tasks (`tasks/<task-id>/`)** — Single-thread CPU computational problems with a clean, idiomatic vectorized `1.00×` NumPy/SciPy baseline, an out-of-distribution hidden holdout generator (`generate_holdout`), and a strict self-verifying mathematical certificate (`verify`).
-2. **Open Arena Speedup Submissions (`tasks/<task-id>/solution/solution.py`)** — Self-contained pure-algorithmic solvers that strictly pass the task's mathematical certificate on all public, hidden holdout, and randomized canary instances while beating the incumbent record by at least `1.10×` (`1.20×` for a task's first open-arena submission).
+To prevent reference-answer leakage into public training corpora, **all model and agent-harness evaluations (and `S*` speedup records) are executed centrally by maintainers in controlled blind sweeps** — external solver PRs (`solution/solution.*`) are closed.
 
 ---
 
-## 1. Proposing a New Task
+## 1. Serial Proposal-First Workflow
 
-Before packaging a full Harbor container directory, we recommend opening a **[Task Proposal Issue](../../issues/new?template=task_proposal.yml)** with a short 3-part abstract (bottleneck summary, exact mathematical certificate, and clean `1.00×` baseline plan) so maintainers can confirm scope fit and zero overlap with active tasks.
+1. **Open a [Task Proposal Issue](../../issues/new?template=task_proposal.yml) first** with:
+   - Real-world scientific or engineering provenance (published paper DOI/arXiv + equation, or concrete open-source library slow path);
+   - Exact self-verifying mathematical certificate (`verify`);
+   - Clean `1.00×` baseline plan (`python` vectorized NumPy/SciPy or locked `-O3` `cpp17`) and progressive multi-scale hidden OOD plan.
+2. **One open PR at a time (serial review)**: Submit **at most 1 new Harbor task per Pull Request** after scope confirmation.
 
-### Scope & Anti-Gaming Rubric
+---
 
-- **Single-thread CPU pure algorithm (`cpus = 1`, `gpus = 0`, `allow_internet = false`)**: Multi-GPU training/serving pipelines (`vLLM`, `DeepSpeed`) and compiled extensions (`CUDA`, `Triton`, `Cython`, `Numba`, `ctypes`) are out of scope.
-- **No slow toy baselines or textbook one-liners**: `environment/baseline.py` must already use idiomatic vectorized NumPy/SciPy (`15 ms – 10 s` batch runtime) and must not be trivially solvable by a single standard `scipy` library call.
-- **Self-verifying mathematical certificate**: `verify(inp, out, ref_out)` must enforce a genuine mathematical condition (`primal-dual-gap`, `exact-lp-slackness`, `kkt-implicit-residual`, `operator-invariant`, or `arbitrary-precision-oracle`) and pass all **8 automated adversarial red-team probes** (`eab redteam --require-science`). Bare `np.allclose(out, ref_out)` is automatically rejected.
-- **Mandatory out-of-distribution holdout (`generate_holdout`)**: `tests/task.py` must define `generate_holdout(seed)` (or `generate_holdout_group`) with larger dimensions or tighter conditioning than public cases. `eab sync` automatically strips `generate_holdout*` when rendering `/app/public_cases.py`.
+## 2. Quality & Admission Gates
 
-### Scaffolding & Local Verification
+- **Real problems only (`metadata.provenance`)**: Tasks must represent authentic computational bottlenecks from published research or real open-source scientific/algorithmic libraries — never contrived "Franken-math" combinations.
+- **Single-thread CPU iso-language parity (`cpus = 1`, `gpus = 0`, `allow_internet = false`)**:
+  - `stack = "python"` (default): `environment/baseline.py` is already clean, idiomatically vectorized NumPy/SciPy (`15 ms – 10 s` batch); Cython/Numba/ctypes/compilers are disallowed.
+  - `stack = "cpp17"` (discrete graph/combinatorial tasks): `environment/baseline.cpp` is **already `-O3` C++17**, compiled out-of-clock by the verifier with locked `-O3 -std=c++17 -fno-fast-math` (zero OpenMP, threads, or compiler-flag gaming).
+- **Test-case design principles & auto-verified worked sample**:
+  - **Verified worked sample (`worked_sample()` + `instruction.md`)**: Include a small concrete example ($N \le 10$) in `instruction.md` and encode `(sample_inp, sample_expected_out)` in `def worked_sample():` inside `tests/task.py` — `eab check` automatically verifies it against `verify()` and the baseline so documented examples can never contain arithmetic errors.
+  - **Progressive scales & hidden OOD holdout (`CASES = 4..12`, recommended `6`)**: Span `2..5` progressive sizes so the largest scale accounts for most of the `0.3 s – 3.0 s` hidden baseline batch runtime (letting asymptotic improvements dominate without small-$N$ startup-overhead distortion), with larger/harder `generate_holdout*` instances stripped from `/app/public_cases.py` and unseen `os.urandom` canary checks applied automatically by the evaluator.
+  - **Natural structural regimes (`TIMING_GROUPS`, optional `1..4` regimes)**: Split into separate timing groups only when the problem naturally exhibits distinct input topologies or conditioning (`effective_speedup` takes the minimum across pooled and per-regime medians); single-regime problems need not invent artificial groups.
+- **8-probe self-verifying mathematical certificate**: `verify(inp, out, ref_out)` must enforce an exact mathematical condition (`primal-dual-gap`, `exact-lp-slackness`, `kkt-implicit-residual`, `operator-invariant`, or `arbitrary-precision-oracle`) and pass all **8 automated adversarial red-team probes** (`eab redteam --require-science`).
+- **Empirical `deepseek-v4.1-flash` baseline gatekeeper**: During Staging calibration, maintainers run `deepseek-v4.1-flash` blind against your task. If `deepseek-v4.1-flash` achieves substantial speedup via routine vectorization or obvious library calls, those optimizations must be absorbed into the `1.00×` baseline before Verified admission.
+
+---
+
+## 3. Scaffolding & Local Verification
 
 ```bash
-eab new <task-id> --track <track> --certificate <certificate> --proposer @<your-github-handle>
-# Edit task.toml, instruction.md, README.md, environment/baseline.py, and tests/task.py, then synchronize & test:
+eab new <task-id> --track <track> --certificate <certificate> --stack <python|cpp17> \
+  --provenance "<DOI / arXiv / upstream repo>" --proposer @<your-github-handle>
+
+# Complete instruction.md (with a worked sample), README.md, baseline.{py,cpp}, and tests/task.py:
 eab sync <task-id>
 eab check <task-id> --require-science
 eab redteam <task-id> --require-science
@@ -30,20 +45,8 @@ eab redteam <task-id> --require-science
 
 ---
 
-## 2. Submitting a Faster Solver (Open Arena)
+## 4. Attribution & Technical Report Co-Authorship
 
-1. Do **not** modify `task.toml`, `instruction.md`, `environment/*`, or `tests/*` of an existing task.
-2. Add or update `tasks/<task-id>/solution/solution.py` with truthful attribution headers (`SOLVER`, `HARNESS`, `MODEL`, `REASONING_EFFORT` or `AGENT = "human"`, and `METHOD`) and `def solve(inp): ...`, then run `eab sync <task-id>` to update `solution/solve.sh`.
-3. Verify locally:
-   ```bash
-   eab run <task-id> tasks/<task-id>/solution/solution.py
-   eab check <task-id> --require-science --verify-solutions
-   ```
-4. Multi-threading escape flags (`workers=`, `n_jobs=`, `set_num_threads`), private submodule imports (`scipy._lib`, `numpy._core`), `class` definitions, decorators (`@lru_cache`), I/O, and seed-memorization lookup tables are blocked by the AST linter and randomized unseen OOD canary checks.
-
----
-
-## 3. Attribution & Technical Report Credit
-
-- Every task promoted from **Staging** to **Verified** carries **permanent proposer attribution** on the live website and in `benchmark.json`.
-- **Technical Report co-authorship** versus **contributor acknowledgment** is finalized during the `v1.0` release review based on overall verified contribution scope, calibration quality, and review participation.
+- Every task promoted to **Verified** carries **permanent proposer attribution** on the live leaderboard and in `benchmark.json`.
+- **`≥ 2` accepted Verified tasks**: Invitation to join the `EndlessAccelBench v1.0` Technical Report as **Co-Author**.
+- **`1` accepted Verified task** (or a verified certificate/baseline vulnerability fix): **Technical Report Acknowledgments** + permanent website attribution.

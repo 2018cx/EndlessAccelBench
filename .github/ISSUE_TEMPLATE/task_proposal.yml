@@ -1,5 +1,5 @@
 name: Propose a New Algorithmic Task
-description: Share a short 3-part task abstract (bottleneck, mathematical certificate, and clean 1.00x baseline) before packaging a full Harbor PR.
+description: Share a 4-part real-problem abstract (literature/library provenance, progressive scales, math certificate, and strong 1.00x baseline) before opening a single-task Harbor PR.
 title: "[Task Proposal] "
 labels: ["task-proposal"]
 body:
@@ -17,6 +17,15 @@ body:
     validations:
       required: true
   - type: dropdown
+    id: stack
+    attributes:
+      label: Single-CPU Iso-Language Stack
+      options:
+        - python (Vectorized NumPy / SciPy — zero Cython/Numba/compilers)
+        - cpp17 (Locked -O3 -std=c++17 -fno-fast-math — discrete graph/combinatorial tasks)
+    validations:
+      required: true
+  - type: dropdown
     id: certificate
     attributes:
       label: Self-Verifying Mathematical Certificate Class
@@ -29,23 +38,23 @@ body:
     validations:
       required: true
   - type: textarea
-    id: abstract
+    id: provenance
     attributes:
-      label: 1. Problem Abstract & Algorithmic Bottleneck
-      description: Describe the single-thread CPU computational problem, input/output sizes, and why it is non-trivial and distinct from existing tasks.
+      label: 1. Real-World Literature or Open-Source Library Provenance
+      description: Cite the exact published paper (DOI / arXiv + equation numbers) or upstream open-source library function/commit where this bottleneck arises naturally (no synthetic Franken-math).
     validations:
       required: true
   - type: textarea
     id: math_check
     attributes:
-      label: 2. Exact Mathematical Certificate & OOD Holdout Plan
-      description: State the exact equations/tolerances checked by verify(inp, out, ref_out) (no loose np.allclose) and how generate_holdout(seed) scales dimensions or conditioning.
+      label: 2. Exact Mathematical Certificate & Progressive Multi-Scale Plan
+      description: State the exact equations/tolerances checked by verify(inp, out, ref_out) (no loose np.allclose), the concrete worked sample, and the progressive public/hidden OOD scale plan (plus optional natural TIMING_GROUPS regimes).
     validations:
       required: true
   - type: textarea
     id: baseline
     attributes:
-      label: 3. Clean 1.00x Baseline & Expected Algorithmic Headroom
-      description: Describe the idiomatic vectorized NumPy/SciPy 1.00x baseline (~15 ms - 10 s batch) and what deeper mathematical/algorithmic idea unlocks 5x-100x+ speedup.
+      label: 3. Strong 1.00x Baseline & Deep Algorithmic Headroom
+      description: Explain why routine vectorization / standard library calls (and deepseek-v4.1-flash) cannot easily accelerate your 1.00x baseline, and what deeper mathematical/algorithmic reformulation unlocks 3x-50x+ speedup.
     validations:
       required: true

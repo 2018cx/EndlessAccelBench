@@ -1,16 +1,19 @@
-## Contribution Type
+## New Harbor Task Submission (Max 1 Task per PR)
 
-- [ ] **New Harbor Task** (`tasks/<task-id>/`)
-- [ ] **Open Arena Speedup Solution** (`tasks/<task-id>/solution/solution.py`)
+- [ ] **Single New Harbor Task** (`tasks/<task-id>/`) — linked to a prior Task Proposal Issue: `#___`
 
-## Summary of Algorithmic / Mathematical Contribution
+*(Note: External `solution/solution.*` solver PRs are closed; all model and harness evaluations run centrally in controlled blind sweeps to prevent reference-answer leakage.)*
 
-<!-- Briefly explain either (a) the new computational problem, clean 1.00x baseline, OOD holdout, and mathematical certificate, or (b) the mathematical/algorithmic acceleration method and measured single-thread speedup. -->
+## Real-World Provenance & Progressive-Scale Design
+
+<!-- Cite the published paper (DOI/arXiv + equation) or upstream open-source library bottleneck in `metadata.provenance`, summarize the strong 1.00x baseline (`python` or locked `-O3` `cpp17`), progressive `TIMING_GROUPS` scales, worked sample, and mathematical certificate. -->
 
 ## Mandatory Pre-PR Checklist
 
+- [ ] Authentic paper/library citation recorded in `task.toml` (`metadata.provenance`) and `README.md`.
+- [ ] Auto-verified `worked_sample()` in `tests/task.py` (matching `instruction.md`) + progressive hidden OOD scales (`generate_holdout*`, `0.3 s – 3.0 s` baseline batch; optional `TIMING_GROUPS` when natural structural regimes exist).
 - [ ] Truthful AI / human authorship disclosed (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
-- [ ] Single-thread CPU discipline strictly respected (no `workers=` multi-threading, no GPU/Cython/Numba/I/O, no hardcoded seed tables).
+- [ ] Single-thread CPU discipline strictly respected (no `workers=`/OpenMP/pthreads, no GPU/Cython/Numba/I/O, no seed tables).
 - [ ] Derived Harbor lock files synchronized via `eab sync <task-id>`.
-- [ ] `eab check <task-id> --require-science` (with `--verify-solutions` if submitting `solution.py`) passes with `0` failures.
+- [ ] `eab check <task-id> --require-science` passes with `0` failures.
 - [ ] `eab redteam <task-id> --require-science` passes all **8/8** adversarial certificate probes.

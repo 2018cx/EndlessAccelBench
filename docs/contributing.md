@@ -1,33 +1,32 @@
 # Contributing tasks
 
-EndlessAccelBench collects algorithmic problems that are **fast to run, easy to reproduce on 1 CPU core, and genuinely hard for mathematical reasons**.
+EndlessAccelBench collects **authentic scientific and algorithmic bottlenecks** that are fast to verify on 1 CPU core and genuinely hard for mathematical reasons.
+
+All model and agent-harness evaluations (including `S*` records) are run centrally by maintainers in controlled blind sweeps so reference answers never leak into GitHub.
 
 ## 1. What fits (and what doesn't)
 
-- **In scope — Algorithmic & mathematical headroom**: Problems where a clean, vectorized `1.00×` NumPy/SciPy solver can still be accelerated `2×–50×+` by a better mathematical formulation or algorithm, checked by an exact mathematical condition.
-- **Out of scope — GPU kernels & training/serving infra**: Multi-GPU training pipelines, serving frameworks (`vLLM`, `SGLang`), and low-level GPU/C++ kernels (`CUDA`, `Triton`, `Cython`, `Numba`) belong in infra or kernel benchmarks, not here.
-- **Out of scope — Slow toy loops or textbook one-liners**: Do not submit deliberately unvectorized Python `for` loops, artificial `sleep` delays, or standard textbook routines that a single `scipy` function call already solves optimally.
+- **Real problems with provenance (`metadata.provenance`)**: Every task must cite a real published paper (DOI/arXiv + equation) or a real open-source scientific/algorithmic library bottleneck (`scipy`, `POT`, `networkx`, `statsmodels`, `LEMON`, `SimPEG`, etc.). Artificial "Franken-math" combinations are rejected.
+- **Two single-CPU stacks (zero cross-language or compiler-flag arbitrage)**:
+  - **Vectorized Python (`stack = "python"`)**: `environment/baseline.py` is already clean vectorized `NumPy / SciPy`; no Cython, Numba, or C extensions.
+  - **Locked `-O3` C++17 (`stack = "cpp17"`)**: For discrete graph and combinatorial problems, `environment/baseline.cpp` is already `-O3` C++17, compiled by the verifier with locked `-O3 -std=c++17 -fno-fast-math` (no OpenMP, threads, or custom build flags).
+- **`deepseek-v4.1-flash` baseline gatekeeper**: Maintainers run `deepseek-v4.1-flash` blind on candidate tasks. Routine vectorization or one-line library speedups found by `deepseek-v4.1-flash` must be folded into the `1.00×` baseline before promotion to **Verified**.
+- **Out of scope**: Multi-GPU training/serving pipelines (`vLLM`, `DeepSpeed`) and GPU kernels (`CUDA`, `Triton`).
 
-## 2. You mainly write 3 files
+## 2. Progressive-scale design & 3 files to write
 
-Running `eab new` generates the Harbor container scaffold (`Dockerfile`, `solve.sh`, `test.sh`, `evaluate.py`, `public_cases.py`) for you. You only need to complete:
+Open a **Task Proposal Issue** first (serial review: **1 task per PR**). Running `eab new` scaffolds the Harbor container; you complete:
 
-1. **Clean `1.00×` baseline (`environment/baseline.py`, copied to `tests/baseline_ref.py`)**
-   - Defines `def solve(inp): ...` using normal, idiomatic vectorized `NumPy / SciPy`.
-   - Total single-thread runtime across test cases should be **`15 ms – 10 s`**.
-2. **Input generator & math check (`tests/task.py`)**
-   - `generate(seed)` builds public test inputs; define `generate_holdout(seed)` (or `generate_holdout_group`) with **larger sizes or tighter conditioning** so agents cannot overfit fixed iteration counts or hardcoded tile shapes on `public_cases.py` (`generate_holdout*` is stripped automatically from `/app/public_cases.py`).
-   - `verify(inp, out, ref_out) -> bool` checks a strict mathematical condition — such as a primal-dual gap (`primal-dual-gap`), exact LP conservation and slackness (`exact-lp-slackness`), KKT residual (`kkt-implicit-residual`), operator/algebraic invariant (`operator-invariant`), or high-precision reference (`arbitrary-precision-oracle`).
-   - Loose `np.allclose(out, ref_out)` is rejected automatically.
-3. **Problem description (`instruction.md` & `README.md`)**
-   - `instruction.md` tells the agent the exact input/output contract and target check without giving away the trick.
-   - `README.md` covers `## Problem Background`, `## Mathematical Certificate`, and `## Baseline & Algorithmic Headroom` (why faster algorithms exist beyond `baseline.py`).
+1. **Clean `1.00×` baseline (`environment/baseline.py` or `environment/baseline.cpp`)**
+   - Idiomatic single-thread baseline (`15 ms – 10 s` batch runtime) free of trivial loops or surface slack.
+2. **Progressive-scale generator, verified worked sample & math certificate (`tests/task.py`)**
+   - **Auto-verified worked sample**: Define `def worked_sample():` returning `(sample_inp, sample_expected_out)` matching the small concrete example in `instruction.md`; `eab check` automatically runs `verify()` on it so hand-worked examples never drift or miscalculate.
+   - **Flexible progressive scales & natural regimes**: Choose `CASES = 4..12` (recommended `6`) spanning `2..5` progressive sizes where the largest scale dominates the `0.3 s – 3.0 s` hidden `generate_holdout*` runtime (stripped from `/app/public_cases.py`, with live `os.urandom` canaries added automatically). When the problem naturally has `2..4` distinct structural/physical regimes, list them in `TIMING_GROUPS` (`effective_speedup` takes the minimum across pooled and per-regime medians); if the problem has a single natural structure, omit `TIMING_GROUPS`.
+   - `verify(inp, out, ref_out) -> bool` checks an exact mathematical certificate (`primal-dual-gap`, `exact-lp-slackness`, `kkt-implicit-residual`, `operator-invariant`, or `arbitrary-precision-oracle`). Bare `np.allclose` is rejected.
+3. **Problem description & worked sample (`instruction.md` & `README.md`)**
+   - Include a clear small worked example in `instruction.md` and document `## Problem Background` (with citation), `## Mathematical Certificate`, and `## Baseline & Algorithmic Headroom` in `README.md`.
 
-*(Optional)* If you already have a faster verified solver, include it at `solution/solution.py` to set the initial record `S*`.
-
-## 3. Local checks & credit
-
-Before opening a Pull Request, synchronize derived lock files and run both local checks:
+## 3. Local checks & co-authorship credit
 
 ```bash
 eab sync my-task
@@ -35,7 +34,6 @@ eab check my-task --require-science
 eab redteam my-task --require-science
 ```
 
-- `eab sync` synchronizes `tests/baseline_ref.py`, `environment/public_cases.py` (with `generate_holdout*` stripped), and the tamper-proof container verifier `tests/evaluate.py`.
-- `eab check` verifies the 1-CPU sandbox (blocking multi-threading `workers=`, private submodule imports, and loose `allclose`), mandatory OOD `generate_holdout`, baseline runtime, security rules, duplicate AST check, and AI/human attribution (`harness`, `model`, `reasoning_effort`, or `agent = "human"`).
-- `eab redteam` runs **8 adversarial fault-injection probes** (wrong types, zeros/constants, `NaN`/`Inf`, `10⁻³` and `10⁻⁵` noise, single-field `10⁻²` corruption across multi-output returns, and seed determinism / OOD distinctness) to confirm `verify()` rejects bad approximations and dead output fields.
-- Accepted tasks enter **Staging** for multi-agent calibration before joining the **Verified** leaderboard. Every verified task carries permanent proposer credit on the site and in `benchmark.json`; **Technical Report co-authorship** versus **contributor acknowledgment** is finalized during the v1.0 release review based on overall verified contribution scope and calibration quality.
+- `eab check` audits the 1-CPU sandbox, provenance, OOD holdout stripping, baseline runtime, and duplicate fingerprints.
+- `eab redteam` runs **8 adversarial fault-injection probes** against `verify()`.
+- **Attribution**: Contributors with **`≥ 2` tasks promoted to Verified** are invited as **Co-Authors** on the `EndlessAccelBench v1.0` Technical Report; **`1` Verified task** (or a verified certificate/baseline vulnerability audit) earns **Technical Report Acknowledgments** and permanent website task credit.

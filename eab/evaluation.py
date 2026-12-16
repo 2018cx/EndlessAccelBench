@@ -13,13 +13,13 @@ from typing import Any, Dict, Iterable, List, Optional
 from eab import CANARY, PROJECT_TITLE, __version__
 from eab.benchmark import load_benchmark_snapshot, log_progress_pct, now_iso
 from eab.config import CERTIFICATE_TYPES, load_config
-from eab.harbor import render_solve_sh
+from eab.harbor import render_cpp17_solve_sh, render_solve_sh
 from eab.problem import ProblemRecord, evaluate_solution, load_problem
 from eab.registry import canonical
 
 
 def task_prompt(rec: ProblemRecord) -> str:
-    """Standard single-problem evaluation prompt for direct Model Track (Minimal Scaffold) API runs."""
+    """Standard single-problem evaluation prompt for exported task descriptions."""
     cert_label = CERTIFICATE_TYPES.get(rec.certificate, rec.certificate)
     groups_note = (
         f"Timing groups (`TIMING_GROUPS`, effective speedup is the minimum across pooled and per-group medians): "
@@ -27,6 +27,17 @@ def task_prompt(rec: ProblemRecord) -> str:
         if rec.timing_groups
         else ""
     )
+    if rec.stack == "cpp17":
+        return (
+            "You are evaluated on EndlessAccelBench (Harbor format), an open-ended benchmark for certified algorithmic "
+            "acceleration. Accelerate the proposer's initial single-thread `-O3` C++17 `baseline.cpp` (`1.00x`) as far "
+            "as possible while strictly passing the mathematical certificate `verify(inp, out, ref_out)` across all "
+            "progressive-scale hidden test instances.\n\n"
+            f"Task `{rec.id}` (Track: `{rec.track}` | Stack: `cpp17` | Certificate: `{cert_label}`).\n\n"
+            f"{rec.instruction.strip()}\n\n"
+            f"{groups_note}Proposer's initial `-O3` C++17 baseline (`baseline.cpp`, `1.00x` reference):\n\n```cpp\n{rec.baseline_text.strip()}\n```\n\n"
+            'Reply with one JSON object: `{"id": "' + rec.id + '", "code": "<full C++17 source>"}`.\n'
+        )
     parts = [
         "You are evaluated on EndlessAccelBench (Harbor format), an open-ended benchmark for certified algorithmic "
         "acceleration. Accelerate the proposer's initial single-thread CPU `baseline.py` (`1.00x`) as far as possible "
@@ -81,15 +92,23 @@ def export_release(
         rec = load_problem(repo_root / item["dir"], allowed_tracks=cfg["tracks"])
         dest = out_dir / "tasks" / rec.id
         shutil.copytree(rec.dir, dest)
-        # Strip any fast oracle `solution/solution.py` from blind release exports
-        exported_sol = dest / "solution" / "solution.py"
-        if exported_sol.is_file():
-            exported_sol.unlink()
-        (dest / "solution" / "solve.sh").write_text(render_solve_sh(has_oracle_solution=False), encoding="utf-8")
+        # Strip any fast oracle `solution/solution.*` from blind release exports
+        for s_name in ("solution.py", "solution.cpp"):
+            exported_sol = dest / "solution" / s_name
+            if exported_sol.is_file():
+                exported_sol.unlink()
+        solve_sh_txt = (
+            render_cpp17_solve_sh(has_oracle_solution=False)
+            if rec.stack == "cpp17"
+            else render_solve_sh(has_oracle_solution=False)
+        )
+        (dest / "solution" / "solve.sh").write_text(solve_sh_txt, encoding="utf-8")
         (dest / "solution" / "solve.sh").chmod(0o755)
 
         problems_rows.append({
             "id": item["id"],
+            "stack": rec.stack,
+            "provenance": rec.provenance,
             "status": item["status"],
             "opened_at": item["opened_at"],
             "track": item["track"],

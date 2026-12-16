@@ -17,6 +17,11 @@ from eab.site_theme import HOME, REPO, STATIC, command, icon, orbit, page, tabs
 
 Row = Dict[str, Any]
 ARTIFACTS = ("instruction.md", "task.toml", "environment/baseline.py", "tests/task.py", "README.md")
+
+
+def _artifacts_for_task(task: Row) -> Tuple[str, ...]:
+    base_rel = "environment/baseline.cpp" if task.get("stack") == "cpp17" else "environment/baseline.py"
+    return ("instruction.md", "task.toml", base_rel, "tests/task.py", "README.md")
 HARBOR = "harbor run -p {path} -a codex -m openai/gpt-6.3-astra"
 TRACKS = {
     "sequence-matrix-kernels": "Matrix kernels",
@@ -412,10 +417,14 @@ def _comparison(task: Row, runs: List[Run], limit: float) -> str:
 def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     pid, track, cert = task["id"], task["track"], task["certificate"]
     pool, tier = task["pool"], task["tier"]
+    stack = task.get("stack", "python")
     tags = [pool.title(), tier.replace("-", " ").title(), TRACKS.get(track, track), CERTS.get(cert, cert)]
+    if stack == "cpp17":
+        tags.append("C++17 -O3")
     badges = "".join(f'<span>{escape(tag)}</span>' for tag in tags)
     files = []
-    for i, artifact in enumerate(ARTIFACTS[:-1]):
+    t_arts = _artifacts_for_task(task)
+    for i, artifact in enumerate(t_arts[:-1]):
         name = Path(artifact).name
         code = escape((folder / name).read_text(encoding="utf-8"))
         files.append((str(i), artifact, f'<a class="raw link" href="tasks/{pid}/{name}">Raw {name} {icon("out")}</a>'
@@ -423,8 +432,9 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     retirement = ""
     if pool == "retired":
         retirement = f'<p class="note">Retired / Saturated Archive · {escape(task["retired_reason"])}</p>'
-    search = " ".join(str(task[k]) for k in (
-        "title", "id", "description", "proposer", "track_label", "track", "field", "certificate", "certificate_label"
+    sol_name = "solution.cpp" if stack == "cpp17" else "solution.py"
+    search = " ".join(str(task.get(k, "")) for k in (
+        "title", "id", "description", "proposer", "track_label", "track", "field", "certificate", "certificate_label", "stack", "provenance"
     ))
     return f"""<details class="task" id="task-{pid}" data-search="{escape(search)}" data-track="{escape(track)}"
       data-certificate="{escape(cert)}" data-tier="{escape(tier)}" data-pool="{escape(pool)}">
@@ -437,7 +447,7 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     {_comparison(task, runs, limit)}
     <h3>Harbor files</h3>{tabs("file-" + pid, "Task source files", files)}
     <h3>Run this task</h3>
-    {command("eab run " + pid + " solution.py")}
+    {command("eab run " + pid + " " + sol_name)}
     {command(HARBOR.format(path="tasks/" + pid))}
     </div></details>"""
 
@@ -497,7 +507,7 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
         pid = task["id"]
         lines.extend(["", f"## {pid}", "", f'{task["pool"]} · {task["track"]} · {task["certificate"]} · '
                       f'{task["tier"]} · S* {limits[pid]:.3f}×', ""])
-        lines.extend(f"- [{src}]({HOME}tasks/{pid}/{Path(src).name})" for src in ARTIFACTS)
+        lines.extend(f"- [{src}]({HOME}tasks/{pid}/{Path(src).name})" for src in _artifacts_for_task(task))
     return "\n".join(lines) + "\n"
 
 
@@ -513,7 +523,7 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
     for task in snap["problems"]:
         folder = out_dir / task["dir"]
         folder.mkdir(parents=True, exist_ok=True)
-        for artifact in ARTIFACTS:
+        for artifact in _artifacts_for_task(task):
             shutil.copyfile(repo_root / task["dir"] / artifact, folder / Path(artifact).name)
     people = _people(snap["leaderboards"])
     home = _hero(snap, peak) + _boards(snap, runs, limits, people) + _explorer(snap, runs, limits, out_dir)

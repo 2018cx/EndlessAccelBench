@@ -48,13 +48,18 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 
 ## Controlled blind evaluations
 
-**Suite v0.4 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every run started from the strengthened `1.00×` baseline in an isolated air-gapped workspace and was graded on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (`100%` certificate pass rate across all 30 submissions; historical `v0.1`, `v0.2`, and `v0.3` sweeps are archived in [`evaluations/`](evaluations/)). Each `(model, thinking effort)` configuration is ranked by **Avg speedup**:
+**Suite v0.4 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every run started from the strengthened `1.00×` baseline in an isolated air-gapped workspace and was graded on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (historical `v0.1`, `v0.2`, and `v0.3` sweeps are archived in [`evaluations/`](evaluations/)). Each `(model, thinking effort, harness)` configuration is ranked by **Avg speedup**:
 
 | Model | Effort | Harness | Avg speedup | Log progress to S* | Peak | Limits held | Valid |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
 | `gpt-6.3-astra` | `xhigh` | Codex | **59.68×** | **97.8%** | **194.92×** | **5** | 10/10 |
 | `gpt-6.3-astra` | `medium` | Codex | 49.25× | 92.9% | 137.01× | 3 | 10/10 |
 | `gemini-4-carbon` | `high` | Antigravity | 25.49× | 76.5% | 89.74× | 1 | 10/10 |
+| `gemini-3-flash-preview` | `high` | Minimal Scaffold | 1.51× | 10.2% | 6.63× | 0 | 4/10 |
+| `gemini-3.5-flash-lite` | `high` | Minimal Scaffold | 1.22× | 5.0% | 2.32× | 0 | 8/10 |
+| `gemini-3.5-flash-lite` | `high` | Gemini CLI | 1.12× | 2.6% | 1.69× | 0 | 10/10 |
+| `gemini-3.1-flash-lite` | `low` | Minimal Scaffold | 1.10× | 2.3% | 2.49× | 0 | 2/10 |
+| `gemini-3.1-flash-lite` | `high` | Minimal Scaffold | 1.07× | 1.8% | 2.01× | 0 | 4/10 |
 
 [See per-task matrix](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Frozen evaluation JSONs](evaluations/) · [Arena records](maintainers/records.json) · [Suite changelog](CHANGELOG.md)
 

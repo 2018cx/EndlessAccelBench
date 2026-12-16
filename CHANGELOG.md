@@ -4,6 +4,9 @@ EndlessAccelBench uses **versioned suite snapshots (`suite_version` in `eab.json
 
 ## Suite `v0.4` (2026-12-15) — Strong-Baseline & Timer-Jitter Recalibration
 
+### Added
+- **Expanded `Suite v0.4` controlled blind evaluations (8 configurations across 5 base models & 4 harnesses)**: Added single-host single-thread blind sweeps for `gemini-3-flash-preview (high)`, `gemini-3.5-flash-lite (high)` (both `minimal-scaffold` Model Track and `gemini-cli` Agent Harness Track), and `gemini-3.1-flash-lite` (`high` vs `low` thinking effort), plus anti-cherry-picking enforcement on `blind_models` when multiple harnesses evaluate the same `(model, effort)`.
+
 ### Changed
 - **Eliminated baseline anti-patterns & sub-millisecond timer jitter across 6 tasks** (archiving `Suite v0.3` blind evaluations in `evaluations/archive_v0.3/`):
   - `confluent-loewner-kernel-matvec`: Replaced the globally smooth entire exponential-trigonometric transfer function (which admitted a `1.13 ms` global rank-34 polynomial shortcut) with a near-singular **Kramers–Kronig logarithmic-arctangent dispersion** kernel (`η_m ∈ [0.02, 0.055]`), requiring true 1D hierarchical/multipole far-field separation plus cancellation-free near-field evaluation.

@@ -424,6 +424,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                 work,
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
+            before = load_benchmark_snapshot(work)
             med_path = work / "evaluations" / "blind__codex__gpt-6.3-astra__medium.json"
             low_data = json.loads(med_path.read_text(encoding="utf-8"))
             low_data["reasoning_effort"] = "low"
@@ -437,9 +438,28 @@ class TestEndlessAccelBench(unittest.TestCase):
             astra_rows = [r for r in blind_m if r["model"] == "gpt-6.3-astra"]
             self.assertEqual([r["reasoning_effort"] for r in astra_rows], ["xhigh", "medium", "low"])
             self.assertEqual([r["best_for_model"] for r in astra_rows], [True, False, False])
-            self.assertEqual(snap["counts"]["blind_models_ranked"], 2)
-            self.assertEqual(snap["counts"]["blind_model_configs_ranked"], 4)
+            self.assertEqual(snap["counts"]["blind_models_ranked"], before["counts"]["blind_models_ranked"])
+            self.assertEqual(
+                snap["counts"]["blind_model_configs_ranked"],
+                before["counts"]["blind_model_configs_ranked"] + 1,
+            )
             self.assertEqual(audit_suite_integrity(work), [])
+
+            # Adding a second harness on the same `(model, effort)` must not cherry-pick task-by-task on `blind_models`
+            alt_data = json.loads(med_path.read_text(encoding="utf-8"))
+            alt_data["harness"] = "minimal-scaffold"
+            for idx_r, row in enumerate(alt_data["results"]):
+                factor = 1.5 if idx_r == 0 else 0.5
+                row["effective_speedup"] = round(max(1.01, float(row["effective_speedup"]) * factor), 3)
+            (work / "evaluations" / "blind__minimal-scaffold__gpt-6.3-astra__medium.json").write_text(
+                json.dumps(alt_data, indent=2) + "\n", encoding="utf-8"
+            )
+            snap_no_cherry = load_benchmark_snapshot(work)
+            med_row = next(
+                r for r in snap_no_cherry["leaderboards"]["blind_models"]
+                if r["model"] == "gpt-6.3-astra" and r["reasoning_effort"] == "medium"
+            )
+            self.assertEqual(med_row["harnesses"], ["codex"])
 
             # Injecting a stale suite_version or cross-host architecture triggers `audit_suite_integrity`
             bad_data = json.loads(low_path.read_text(encoding="utf-8"))

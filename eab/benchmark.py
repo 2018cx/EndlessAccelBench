@@ -427,8 +427,51 @@ def _build_entity_boards(
                 seen_pairs.add(base_pair)
         return rows
 
-    models_board = _summarize_board(model_best, "model")
     pairs_board = _summarize_board(pair_best, "pair")
+    if not include_arena_records:
+        # Anti-cherry-picking blind model rule: rank each `(model, effort)` by its single best complete
+        # `(harness, model, effort)` sweep rather than taking a synthetic task-by-task maximum across harnesses.
+        best_cfg_by_model: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for p_row in pairs_board:
+            m_key = (p_row["model"], p_row["reasoning_effort"])
+            if m_key not in best_cfg_by_model:
+                best_cfg_by_model[m_key] = {
+                    "tasks_accelerated": p_row["tasks_accelerated"],
+                    "tasks_total": p_row["tasks_total"],
+                    "geomean_speedup": p_row["geomean_speedup"],
+                    "attempted_geomean_speedup": p_row["attempted_geomean_speedup"],
+                    "peak_speedup": p_row["peak_speedup"],
+                    "log_progress_pct": p_row["log_progress_pct"],
+                    "limit_proximity_pct": p_row["limit_proximity_pct"],
+                    "attempted_proximity_pct": p_row["attempted_proximity_pct"],
+                    "limits_held": p_row["limits_held"],
+                    "per_problem": dict(p_row["per_problem"]),
+                    "model": p_row["model"],
+                    "reasoning_effort": p_row["reasoning_effort"],
+                    "effort_label": p_row["effort_label"],
+                    "effort_rank": p_row["effort_rank"],
+                    "model_tier": p_row["model_tier"],
+                    "harnesses": [p_row["harness"]],
+                    "harness_labels": [p_row["harness_label"]],
+                }
+        unpaired_models = {mk: pmap for mk, pmap in model_best.items() if mk not in best_cfg_by_model}
+        models_board = list(best_cfg_by_model.values()) + _summarize_board(unpaired_models, "model")
+        models_board.sort(
+            key=lambda r: (
+                -r["geomean_speedup"],
+                -r["limit_proximity_pct"],
+                -r["limits_held"],
+                -r["peak_speedup"],
+                -r.get("effort_rank", 0),
+            )
+        )
+        seen_blind_models = set()
+        for r in models_board:
+            is_first = r["model"] not in seen_blind_models
+            r["best_for_model"] = is_first
+            seen_blind_models.add(r["model"])
+    else:
+        models_board = _summarize_board(model_best, "model")
 
     # Anti-cherry-picking harness rule: rank each harness by its single best complete `(harness, model, effort)`
     # configuration rather than taking a synthetic task-by-task maximum across multiple runs/efforts.

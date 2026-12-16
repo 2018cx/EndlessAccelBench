@@ -48,18 +48,17 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 
 ## Controlled blind evaluations
 
-**Suite v0.4 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every run started from the strengthened `1.00×` baseline in an isolated air-gapped workspace and was graded on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (historical `v0.1`, `v0.2`, and `v0.3` sweeps are archived in [`evaluations/`](evaluations/)). Each `(model, thinking effort, harness)` configuration is ranked by **Avg speedup**:
+**Suite v0.4 · 10 verified tasks · 6/6 domain tracks · 5/5 certificate classes (2 tasks each).** Every model is paired with its best-matched official native coding agent harness (`Codex`, `Antigravity`, or `Gemini CLI`) inside an isolated air-gapped workspace starting from the strengthened `1.00×` baseline, and graded sequentially on the same single-thread evaluation host using GC-isolated paired interleaved cold-module A/B timing across out-of-distribution holdout instances (historical `v0.1`, `v0.2`, and `v0.3` sweeps are archived in [`evaluations/`](evaluations/)). Configurations are ranked by **Avg speedup**:
 
 | Model | Effort | Harness | Avg speedup | Log progress to S* | Peak | Limits held | Valid |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `gpt-6.3-astra` | `xhigh` | Codex | **59.68×** | **97.8%** | **194.92×** | **5** | 10/10 |
-| `gpt-6.3-astra` | `medium` | Codex | 49.25× | 92.9% | 137.01× | 3 | 10/10 |
-| `gemini-4-carbon` | `high` | Antigravity | 25.49× | 76.5% | 89.74× | 1 | 10/10 |
-| `gemini-3-flash-preview` | `high` | Minimal Scaffold | 1.51× | 10.2% | 6.63× | 0 | 4/10 |
-| `gemini-3.5-flash-lite` | `high` | Minimal Scaffold | 1.22× | 5.0% | 2.32× | 0 | 8/10 |
+| `gpt-6.3-astra` | `xhigh` | Codex | **59.68×** | **96.3%** | **194.92×** | **5** | 10/10 |
+| `gpt-6.3-astra` | `medium` | Codex | 49.25× | 91.5% | 137.01× | 2 | 10/10 |
+| `gemini-4-neon` | `xhigh` | Antigravity | 42.89× | 87.0% | 183.42× | 2 | 10/10 |
+| `gemini-4-carbon` | `high` | Antigravity | 25.49× | 75.1% | 89.74× | 0 | 10/10 |
+| `gemini-4-hydrogen` | `xhigh` | Antigravity | 24.13× | 73.7% | 87.51× | 0 | 10/10 |
+| `gemini-3.1-flash-lite` | `high` | Gemini CLI | 1.42× | 6.8% | 30.33× | 0 | 7/10 |
 | `gemini-3.5-flash-lite` | `high` | Gemini CLI | 1.12× | 2.6% | 1.69× | 0 | 10/10 |
-| `gemini-3.1-flash-lite` | `low` | Minimal Scaffold | 1.10× | 2.3% | 2.49× | 0 | 2/10 |
-| `gemini-3.1-flash-lite` | `high` | Minimal Scaffold | 1.07× | 1.8% | 2.01× | 0 | 4/10 |
 
 [See per-task matrix](https://halley-lab.github.io/EndlessAccelBench/#panel-board-matrix) · [Frozen evaluation JSONs](evaluations/) · [Arena records](maintainers/records.json) · [Suite changelog](CHANGELOG.md)
 
@@ -73,9 +72,9 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 | Task | Track | Math certificate | Baseline | Current record S* |
 | :--- | :--- | :--- | ---: | ---: |
 | [Multi-factor portfolio QP & sensitivity](tasks/factor-portfolio-kkt-sensitivity/) | `convex-optimal-transport` | Primal-dual KKT + implicit shock Jacobian (`≤ 10⁻¹⁰`) | 1.00× | **194.919×** |
+| [Kramers–Kronig Loewner operator matvec](tasks/confluent-loewner-kernel-matvec/) | `sequence-matrix-kernels` | 60-digit Decimal oracle + adjoint invariant (`≤ 2 × 10⁻¹²`) | 1.00× | **183.422×** |
 | [Multi-channel irregular L1 trend filtering](tasks/irregular-weighted-trend-filtering/) | `signal-statistics` | Fenchel–Rockafellar box-dual gap (`≤ 10⁻⁹ × scale`) | 1.00× | **137.010×** |
-| [Kramers–Kronig Loewner operator matvec](tasks/confluent-loewner-kernel-matvec/) | `sequence-matrix-kernels` | 60-digit Decimal oracle + adjoint invariant (`≤ 2 × 10⁻¹²`) | 1.00× | **97.204×** |
-| [Biharmonic clamped-plate saddle sensitivity](tasks/biharmonic-saddle-sensitivity/) | `linear-algebra-pde` | Saddle KKT + implicit Jacobian residual (`≤ 10⁻¹⁰`) | 1.00× | **89.739×** |
+| [Biharmonic clamped-plate saddle sensitivity](tasks/biharmonic-saddle-sensitivity/) | `linear-algebra-pde` | Saddle KKT + implicit Jacobian residual (`≤ 10⁻¹⁰`) | 1.00× | **100.565×** |
 | [Prime-field recurrence synthesis & forecast](tasks/prime-field-recurrence-forecast/) | `algebra-geometry-coding` | Minimal monic annihilator + O(10¹⁷) shift invariant | 1.00× | **79.714×** |
 | [Decaying causal attention v2](tasks/decaying-causal-attention-v2/) | `sequence-matrix-kernels` | Exact RoPE Taylor operator error (`≤ 10⁻⁹`) | 1.00× | **52.510×** |
 | [Capacitated hub assignment & potentials](tasks/capacitated-hub-assignment-potentials/) | `graph-combinatorial` | Exact integer capacity + zero-gap LP potentials | 1.00× | **47.333×** |

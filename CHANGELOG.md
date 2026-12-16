@@ -5,7 +5,7 @@ EndlessAccelBench uses **versioned suite snapshots (`suite_version` in `eab.json
 ## Suite `v0.4` (2026-12-15) — Strong-Baseline & Timer-Jitter Recalibration
 
 ### Added
-- **Expanded `Suite v0.4` controlled blind evaluations (8 configurations across 5 base models & 4 harnesses)**: Added single-host single-thread blind sweeps for `gemini-3-flash-preview (high)`, `gemini-3.5-flash-lite (high)` (both `minimal-scaffold` Model Track and `gemini-cli` Agent Harness Track), and `gemini-3.1-flash-lite` (`high` vs `low` thinking effort), plus anti-cherry-picking enforcement on `blind_models` when multiple harnesses evaluate the same `(model, effort)`.
+- **Expanded `Suite v0.4` official-native-harness blind evaluations (7 configurations across 6 base models & 3 first-party agent harnesses)**: Paired every evaluated model with its best-matched official native coding agent harness on the same single-thread evaluation host — `OpenAI Codex` (`gpt-6.3-astra` at `xhigh` `59.68×` and `medium` `49.25×`), `Antigravity` (`gemini-4-neon (xhigh)` `42.89×` setting two new `S*` records at `183.42×` and `100.57×`, `gemini-4-carbon (high)` `25.49×`, and `gemini-4-hydrogen (xhigh)` `24.13×`), and `Gemini CLI` (`gemini-3.1-flash-lite (high)` `1.42×` / peak `30.33×` and `gemini-3.5-flash-lite (high)` `1.12×` / `10/10` valid) — removing zero-tool single-shot `minimal-scaffold` runs from the main agent leaderboard.
 
 ### Changed
 - **Eliminated baseline anti-patterns & sub-millisecond timer jitter across 6 tasks** (archiving `Suite v0.3` blind evaluations in `evaluations/archive_v0.3/`):

@@ -85,7 +85,7 @@ See the [evaluation guide](docs/evaluation.md) to import Harbor jobs (`eab impor
 
 ## Contribute a task
 
-Open a [Task Proposal Issue](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) first (serial review: **1 task per PR**; **≥ 3 non-isomorphic Verified tasks** earn `EndlessAccelBench v1.0` Technical Report **Co-Authorship**):
+Open a [Task Proposal Issue](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) first (serial review: **1 task per PR**; **≥ 2 non-isomorphic Verified tasks** earn `EndlessAccelBench v1.0` Technical Report **Co-Authorship**):
 
 | Domain track | Verified | Example bottlenecks |
 | :--- | ---: | :--- |

@@ -2,6 +2,12 @@
 
 EndlessAccelBench uses **versioned suite snapshots (`suite_version` in `eab.json`)** alongside **Endless dynamic saturation rotation** so model and harness evaluations remain strictly comparable across benchmark updates. Historical evaluation JSONs from earlier suites are preserved untouched under `evaluations/archive_<version>/`.
 
+## Suite `v0.6` (2026-12-18) — Curated 6-Task Seed Exemplar Suite & Single-Task-Per-Session Blind Evaluation
+
+### Changed
+- **Curated 6-task gold-standard seed exemplar suite for open community contributions**: Pruned over-compressed, stack-mismatched, and stitched sensitivity variants down to 6 canonical, real-literature seed tasks (`mincost-circulation-potentials` in `-O3` C++17, `multichannel-block-toeplitz-solve`, `graded-volterra-memory-resolvent`, `eit-adjoint-tomography`, `capacitated-hub-assignment-potentials`, and `multiscale-matern-gp-loglik`) spanning 5 domain tracks (with `algebra-geometry-coding` open for first community submissions), and absorbed constant-factor exponential-gauge and degree-6 Horner optimizations into `graded-volterra-memory-resolvent`'s `1.00×` baseline.
+- **Standardized Harbor-style `1-task-per-session` isolated blind evaluations (`36/36` valid certificates)** (archiving multi-task single-session `Suite v0.5` runs untouched under `evaluations/archive_v0.5/`): Giving every `(model, task)` trial its own isolated session and full context budget eliminated multi-task context exhaustion and restored clean capability ordering across all 6 evaluated configurations: `codex + gpt-6.3-astra (xhigh)` (`93.5%` Time Saved, `6/6` Solved ≥2×, `17.65×` geomean), `antigravity + gemini-4-neon (xhigh)` (`90.6%`, `6/6`, `11.12×`), `antigravity + gemini-4-carbon (high)` (`83.0%`, `6/6`, `6.22×`), `antigravity + gemini-4-hydrogen (xhigh)` (`81.1%`, `6/6`, `6.06×`), `claude-code + claude-opus-5-5 (xhigh)` (`71.1%`, `5/6`, `4.14×`), and `claude-code + deepseek-v4.1-flash (high)` (`54.5%`, `3/6`, `2.43×`).
+
 ## Suite `v0.5` (2026-12-17) — Gatekeeper Baseline Absorption, `[0, 100%]` Time-Saved Scoring, Locked `-O3` C++17 & 12 Real-Literature Tasks
 
 ### Added

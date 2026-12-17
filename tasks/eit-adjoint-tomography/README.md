@@ -1,4 +1,4 @@
-# 2D Nonlinear PDE-Constrained Electrical Impedance Tomography & Posterior Sensitivity (`eit-adjoint-tomography`)
+# 2D Nonlinear PDE-Constrained Electrical Impedance Tomography & Posterior Sensitivity
 
 ## Problem Background
 

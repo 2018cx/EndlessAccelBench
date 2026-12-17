@@ -1,4 +1,4 @@
-# Exact Minimum-Cost Circulation & Dual Potentials (`mincost-circulation-potentials`)
+# Exact Minimum-Cost Circulation & Dual Potentials
 
 ## Problem Background
 

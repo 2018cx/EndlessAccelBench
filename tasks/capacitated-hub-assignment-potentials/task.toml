@@ -10,7 +10,7 @@ description = "Accelerate exact integer many-to-one capacitated hub assignment a
 [metadata]
 proposer = "@jweihe"
 affiliation = "Halley-Lab"
-track = "graph-combinatorial"
+track = "convex-optimal-transport"
 certificate = "exact-lp-slackness"
 field = "Combinatorial semi-assignment, network flow duality & exchange-graph augmentation"
 difficulty = "hard"

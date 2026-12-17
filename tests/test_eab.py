@@ -25,12 +25,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestEndlessAccelBench(unittest.TestCase):
-    def test_twelve_verified_harbor_tasks_cover_all_tracks_and_balanced_certificates(self) -> None:
+    def test_six_verified_seed_tasks_cover_five_tracks_and_diverse_certificates(self) -> None:
         dirs = discover_problem_dirs(REPO_ROOT)
         lifecycle = lifecycle_by_problem(REPO_ROOT)
         verified = {pid for pid, entry in lifecycle.items() if entry["status"] == "active"}
-        self.assertEqual(len(verified), 12)
-        self.assertLessEqual(verified, {tdir.name for tdir in dirs})
+        self.assertEqual(len(verified), 6)
+        self.assertEqual(verified, {tdir.name for tdir in dirs})
         tracks_seen = set()
         cert_counts: Counter[str] = Counter()
         for tdir in dirs:
@@ -42,9 +42,9 @@ class TestEndlessAccelBench(unittest.TestCase):
             if rec.id in verified:
                 tracks_seen.add(rec.track)
                 cert_counts[rec.certificate] += 1
-        self.assertEqual(tracks_seen, set(DEFAULT_TRACKS))
-        self.assertEqual(set(cert_counts), set(CERTIFICATE_TYPES))
-        self.assertTrue(all(cert_counts[k] >= 2 for k in CERTIFICATE_TYPES))
+        self.assertEqual(len(tracks_seen), 5)
+        self.assertLessEqual(tracks_seen, set(DEFAULT_TRACKS))
+        self.assertGreaterEqual(len(cert_counts), 4)
         self.assertEqual(audit_suite_integrity(REPO_ROOT), [])
 
     def test_tbs_gates_reject_bad_harbor_configs_unsynced_files_and_missing_holdout(self) -> None:
@@ -57,7 +57,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                     "--certificate", "operator-invariant", "--proposer", "@jweihe",
                 ])
             tdir = root / "tasks" / "copied-task"
-            shutil.copytree(REPO_ROOT / "tasks" / "certified-asymmetric-uot", tdir)
+            shutil.copytree(REPO_ROOT / "tasks" / "multichannel-block-toeplitz-solve", tdir)
 
             # 1. Tamper with environment/baseline.py so it mismatches tests/baseline_ref.py
             (tdir / "environment" / "baseline.py").write_text("def solve(inp):\n    return inp\n", encoding="utf-8")
@@ -125,10 +125,10 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["suite_version"], "v0.5")
-            self.assertEqual(snap["counts"]["active"], 12)
-            self.assertEqual(snap["counts"]["tracks_covered"], 6)
-            self.assertEqual(snap["counts"]["retired"], 2)
+            self.assertEqual(snap["suite_version"], "v0.6")
+            self.assertEqual(snap["counts"]["active"], 6)
+            self.assertEqual(snap["counts"]["tracks_covered"], 5)
+            self.assertEqual(snap["counts"]["retired"], 0)
             self.assertGreaterEqual(len(snap["leaderboards"]["models"]), 2)
             self.assertGreaterEqual(len(snap["leaderboards"]["harnesses"]), 2)
 
@@ -143,7 +143,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             # Export active release and verify oracle `solution/solution.*` is stripped
             rel_dir = Path(tmp) / "release"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 12)
+            self.assertEqual(manifest["active_exported"], 6)
             for tdir in (rel_dir / "tasks").iterdir():
                 self.assertFalse((tdir / "solution" / "solution.py").exists())
                 self.assertFalse((tdir / "solution" / "solution.cpp").exists())
@@ -154,22 +154,22 @@ class TestEndlessAccelBench(unittest.TestCase):
             life_path = work / "maintainers" / "lifecycle.json"
             life = json.loads(life_path.read_text(encoding="utf-8"))
             life["decisions"].append({
-                "id": "certified-asymmetric-uot",
+                "id": "multichannel-block-toeplitz-solve",
                 "action": "retire",
                 "reviewer": "@jweihe",
                 "reason": "Saturated near single-thread BLAS floor.",
-                "date": "2026-12-17T00:00:00Z",
+                "date": "2026-12-18T00:00:00Z",
             })
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
 
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 11)
-            self.assertEqual(snap2["counts"]["retired"], 3)
+            self.assertEqual(snap2["counts"]["active"], 5)
+            self.assertEqual(snap2["counts"]["retired"], 1)
             rel_dir2 = Path(tmp) / "release2"
             manifest2 = export_release(work, rel_dir2)
-            self.assertEqual(manifest2["active_exported"], 11)
-            self.assertEqual(manifest2["retired_excluded"], 3)
-            self.assertFalse((rel_dir2 / "tasks" / "certified-asymmetric-uot").exists())
+            self.assertEqual(manifest2["active_exported"], 5)
+            self.assertEqual(manifest2["retired_excluded"], 1)
+            self.assertFalse((rel_dir2 / "tasks" / "multichannel-block-toeplitz-solve").exists())
 
             # Build static website and verify key sections exist
             site_dir = Path(tmp) / "site"
@@ -226,8 +226,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                             "5 admission gates", "8 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
             self.assertIn("2 or more distinct tasks promoted to Verified", people)
-            # Open-arena solver submitted average (2.04x on active Suite v0.5 task) is reported cleanly without 1.00x dilution
-            self.assertIn("2.04×", people)
+            self.assertIn("0 verified · First task wanted", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
                 self.assertIn(f'id="panel-board-{key}"', home)
             for key in ("track", "tier", "certificate", "pool"):
@@ -266,7 +265,7 @@ class TestEndlessAccelBench(unittest.TestCase):
     def test_site_empty_blind_board_and_escaped_content(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            pid = "certified-asymmetric-uot"
+            pid = "multichannel-block-toeplitz-solve"
             shutil.copytree(REPO_ROOT / "tasks" / pid, root / "tasks" / pid)
             shutil.copytree(REPO_ROOT / "docs", root / "docs")
             payload = "</code><script>alert(123)</script>"
@@ -284,11 +283,11 @@ class TestEndlessAccelBench(unittest.TestCase):
     def test_harbor_job_import_eval_grading_and_8_probe_redteam(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             job_dir = Path(tmp) / "harbor_job"
-            trial_dir = job_dir / "certified-asymmetric-uot__001"
+            trial_dir = job_dir / "multichannel-block-toeplitz-solve__001"
             trial_dir.mkdir(parents=True)
             (trial_dir / "result.json").write_text(
                 json.dumps({
-                    "task_name": "endless-accel-bench/certified-asymmetric-uot",
+                    "task_name": "endless-accel-bench/multichannel-block-toeplitz-solve",
                     "agent_info": {
                         "name": "codex",
                         "model_info": {"name": "openai/gpt-6.3-astra"},
@@ -317,7 +316,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             mini_root.mkdir()
             shutil.copyfile(REPO_ROOT / "eab.json", mini_root / "eab.json")
             tdir = mini_root / "tasks" / "toy-prefix-kernel"
-            shutil.copytree(REPO_ROOT / "tasks" / "decaying-causal-attention-v2", tdir)
+            shutil.copytree(REPO_ROOT / "tasks" / "multichannel-block-toeplitz-solve", tdir)
             fast_task = (
                 "import numpy as np\n"
                 'MODE = "speedup"\n'
@@ -390,7 +389,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             staging_before = {task["id"] for task in before["staging_problems"]}
             candidate = "community-staging-task"
             stg_dir = work / "tasks" / candidate
-            shutil.copytree(work / "tasks" / "certified-asymmetric-uot", stg_dir)
+            shutil.copytree(work / "tasks" / "multichannel-block-toeplitz-solve", stg_dir)
             snap = load_benchmark_snapshot(work)
             self.assertEqual({task["id"] for task in snap["active_problems"]}, active_before)
             self.assertEqual({task["id"] for task in snap["staging_problems"]}, staging_before | {candidate})
@@ -572,7 +571,7 @@ class TestEndlessAccelBench(unittest.TestCase):
 
         with patch(
             "eab.review._changed_files",
-            return_value=["tasks/certified-asymmetric-uot/solution/solution.py"],
+            return_value=["tasks/multichannel-block-toeplitz-solve/solution/solution.py"],
         ), patch("eab.review._file_at_ref", return_value="version = '1.0'\n"):
             verdict = review_pull_request(REPO_ROOT, "origin/main", author="external-contributor")
         self.assertFalse(verdict["ok"])

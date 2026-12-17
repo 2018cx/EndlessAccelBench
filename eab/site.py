@@ -91,11 +91,11 @@ def _hero(snap: Row, peak: float) -> str:
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
     stages = [
-        ("baseline", "Strong 1.00× baseline", "Routine tweaks score 0%"),
+        ("baseline", "Start at 1.00× (0%)", "Working code · routine tweaks folded in"),
         ("certificate", "Exact math certificate", "Duality, KKT & invariants"),
-        ("staging", "Staging calibration", "Red-teaming & Oracle check"),
-        ("verified", "Time Saved ranking", "Mean 1 − 1/S · Solved ≥2×"),
-        ("retired", "Endless rotation", "Saturated tasks retire at ≥85%"),
+        ("verified", "No pass/fail ceiling", "Ranked by Time Saved (1 − 1/S)"),
+        ("retired", "Retire when saturated", "Archives at ≥85% across 3 families"),
+        ("staging", "Continuous renewal", "New research tasks enter Staging"),
     ]
     flow = "".join(
         f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
@@ -117,17 +117,17 @@ def _hero(snap: Row, peak: float) -> str:
     return f"""
     <div class="hero">
       <div>
-        <p class="kicker">Halley-Lab <span>/</span> Open-Ended Algorithmic Acceleration</p>
+        <p class="kicker">Halley-Lab <span>/</span> Endless Algorithmic Acceleration</p>
         <h1>Endless<em>Accel</em>Bench</h1>
-        <p class="subtitle">Beyond passing tests: can AI agents discover faster algorithms without breaking the math?</p>
-        <p class="intro">Pass/fail coding benchmarks saturate as soon as an agent writes any working code. EndlessAccelBench starts from a strong 1.00× implementation of a real scientific or engineering bottleneck—where superficial tweaks score 0%—and measures how much runtime agents can eliminate through deeper algorithms under exact mathematical verification.</p>
+        <p class="subtitle">Where working code is the starting line — and acceleration has no finish line.</p>
+        <p class="intro">Static pass/fail benchmarks stop the moment code passes a test, and expire once frontier models saturate the suite. EndlessAccelBench starts from a working 1.00× baseline (0% time saved), rewards open-ended algorithmic speedups under exact mathematical verification, and continuously retires saturated tasks as harder research bottlenecks rotate in.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
       </div>
       <div>{orbit(peak, top_saved, top_lbl)}<div class="terminal">{quick}</div></div>
     </div>
-    <a class="flow" href="docs/#lifecycle" title="How tasks enter, rank agents, and retire when saturated"><ol>{flow}</ol></a>"""
+    <a class="flow" href="docs/#lifecycle" title="How EndlessAccelBench stays unsaturated as frontier models advance"><ol>{flow}</ol></a>"""
 
 
 def _table(

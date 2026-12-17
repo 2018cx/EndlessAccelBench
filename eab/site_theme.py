@@ -113,7 +113,7 @@ def page(section: str, version: str, body: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{title}</title>
-  <meta name="description" content="Beyond passing tests: benchmarking AI agents on open-ended algorithmic acceleration under exact mathematical verification.">
+  <meta name="description" content="An ever-evolving benchmark for AI agents where working code is 0% and algorithmic acceleration has no finish line.">
   <link rel="icon" href="{base}mark.svg" type="image/svg+xml">
   <script>try{{const theme=localStorage.getItem('eab-theme');if(theme)document.documentElement.dataset.theme=theme}}catch{{}}</script>
   <link rel="stylesheet" href="{base}site.css">

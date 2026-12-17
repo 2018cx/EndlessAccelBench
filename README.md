@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Beyond passing tests: can AI agents discover faster algorithms without breaking the math?</b>
+  <b>Where working code is the starting line—and algorithmic acceleration has no finish line</b>
 </p>
 
 <p align="center">
@@ -22,13 +22,12 @@
 
 ## Overview
 
-Most coding benchmarks are binary pass/fail: once an agent produces *any* working implementation, the task is solved and the benchmark saturates. In scientific computing, optimization, and systems engineering, a working implementation is only the starting line. Turning a correct reference solver into one that runs `5×` or `20×` faster—by exploiting mathematical duality, matrix structure, fast transforms, or a fundamentally better algorithm—requires genuine mathematical and algorithmic discovery.
+Static pass/fail coding benchmarks stop the moment an agent produces *any* working implementation, and quickly saturate once frontier models solve the fixed test suite. In scientific computing, optimization, and systems engineering, working code is not `100%`—it is `0%`.
 
-[EndlessAccelBench](https://halley-lab.github.io/EndlessAccelBench/) evaluates AI models and coding agents on open-ended algorithmic acceleration across real computational bottlenecks drawn from published research and open-source scientific software:
+[EndlessAccelBench](https://halley-lab.github.io/EndlessAccelBench/) is designed to remain **endless** along two dimensions:
 
-- **Superficial tweaks score `0%`** — Each task starts from a strong `1.00×` reference implementation pre-screened with a fast low-cost model (`deepseek-v4.1-flash`), with routine code and library-level speedups already folded into the baseline. Meaningful scores require structural algorithmic insight rather than surface cleanup.
-- **Exact mathematical verification** — Submissions run in isolated single-core [Harbor](https://harborframework.com/) containers and must satisfy exact mathematical certificates—such as primal-dual optimality gaps, KKT residuals, or conservation invariants—on unseen multi-scale inputs. Heuristic approximations and test-case shortcuts fail verification.
-- **Built not to saturate** — Agents are ranked by **Time Saved**, the average fraction of baseline runtime eliminated across the suite (`1 − 1/S` for a speedup of `S×`, mapped directly to Harbor's `[0, 1)` reward, with `< 1.05×` or failed verification scoring `0%`), alongside **Solved ≥2×**. New community tasks enter **Staging** for red-teaming and blind calibration, advance to **Verified** once an empirical or theoretical oracle confirms real headroom, and retire once at least three model families save `85%` or more of baseline runtime.
+- **No ceiling on a task** — Every task starts from a clean, working `1.00×` implementation of a real computational bottleneck from published research or open-source software, pre-screened with a fast model (`deepseek-v4.1-flash`) so superficial tweaks score `0%`. Running in isolated single-core [Harbor](https://harborframework.com/) containers, submissions are ranked by **Time Saved** (`1 − 1/S` for an `S×` speedup, mapped directly to Harbor's `[0, 1)` reward, alongside **Solved ≥2×**). Deeper algorithmic discoveries—`2×`, `5×`, `20×`, and beyond—continue earning credit without a pass/fail cap, while exact mathematical certificates (duality gaps, KKT residuals, conservation invariants) enforce correctness on unseen multi-scale inputs.
+- **No saturation over time** — Rather than freezing a fixed problem set until it becomes obsolete, EndlessAccelBench operates as a living benchmark. New community bottlenecks enter **Staging** for automated red-teaming and blind calibration, advance to the active **Verified** suite once an empirical or theoretical oracle confirms genuine headroom, and **retire** to the archive once at least three model families eliminate `85%` or more of baseline runtime.
 
 ## Leaderboard
 
@@ -75,7 +74,7 @@ eab scores
 
 ## Contributing Tasks
 
-We welcome real computational bottlenecks from published research (DOI or arXiv) and open-source scientific software. Task authors provide a clean `1.00×` baseline and an exact mathematical verifier; you do **not** need to supply a fast solution.
+An endless benchmark relies on a steady stream of real computational bottlenecks from published research (DOI or arXiv) and open-source scientific software. Task authors provide a clean `1.00×` baseline and an exact mathematical verifier; you do **not** need to supply a fast solution.
 
 Every task promoted to **Verified** carries permanent proposer attribution on the leaderboard. Contributors with **two or more distinct (non-isomorphic) Verified tasks** are invited to co-author the `EndlessAccelBench v1.0` Technical Report.
 
@@ -88,7 +87,7 @@ Every task promoted to **Verified** carries permanent proposer attribution on th
 ```bibtex
 @software{EndlessAccelBench_2026,
   author = {{Halley-Lab and EndlessAccelBench Contributors}},
-  title  = {{EndlessAccelBench: Benchmarking AI Agents on Certified Algorithmic Acceleration}},
+  title  = {{EndlessAccelBench: An Ever-Evolving Benchmark for Certified Algorithmic Acceleration}},
   year   = {2026},
   url    = {https://github.com/Halley-Lab/EndlessAccelBench}
 }

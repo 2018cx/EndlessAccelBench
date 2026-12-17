@@ -1,45 +1,45 @@
 # Contributing to EndlessAccelBench
 
-Thank you for contributing to **EndlessAccelBench**! Community contributions focus on **original, real-world certified algorithmic tasks (`tasks/<task-id>/`)**.
+Thank you for contributing to **EndlessAccelBench**. Community contributions focus on **real-world, mathematically certified algorithmic tasks (`tasks/<task-id>/`)**.
 
-To prevent reference-answer leakage into public training corpora, **all model and agent-harness evaluations (and `S*` speedup records) are executed centrally by maintainers in controlled blind sweeps** — external solver PRs (`solution/solution.*`) are closed.
+To keep fast reference solutions out of public training corpora, **all model and agent-harness evaluations (including `S*` records) are run centrally by maintainers in controlled blind sweeps**; external solver pull requests (`solution/solution.*`) are closed automatically.
 
 ---
 
-## 1. Serial Proposal-First Workflow
+## 1. Proposal-First Workflow
 
-1. **Open a [Task Proposal Issue](../../issues/new?template=task_proposal.yml) first** with:
-   - Real-world scientific or engineering provenance (published paper DOI/arXiv + equation, or concrete open-source library slow path);
+1. **Open a [Task Proposal Issue](../../issues/new?template=task_proposal.yml) first** outlining:
+   - Published scientific or upstream open-source provenance (paper DOI / arXiv with equation numbers, or library slow path);
    - Exact self-verifying mathematical certificate (`verify`);
-   - Clean `1.00×` baseline plan (`python` vectorized NumPy/SciPy or locked `-O3` `cpp17`) and progressive multi-scale hidden OOD plan.
-2. **One open PR at a time (serial review)**: Submit **at most 1 new Harbor task per Pull Request** after scope confirmation.
+   - Clean `1.00×` baseline plan (`python` with vectorized NumPy/SciPy or `cpp17` compiled at `-O3`) and multi-scale holdout design.
+2. **One task per pull request**: Submit at most **one new Harbor task per pull request** once the proposal scope is confirmed.
 
 ---
 
-## 2. Quality & Admission Gates
+## 2. Quality & Admission Standards
 
-- **Real problems only (`metadata.provenance`)**: Tasks must represent authentic computational bottlenecks from published research or real open-source scientific/algorithmic libraries — never contrived "Franken-math" combinations.
-- **Single-thread CPU iso-language parity (`cpus = 1`, `gpus = 0`, `allow_internet = false`)**:
-  - `stack = "python"` (default): `environment/baseline.py` is already clean, idiomatically vectorized NumPy/SciPy (`15 ms – 10 s` batch); Cython/Numba/ctypes/compilers are disallowed.
-  - `stack = "cpp17"` (discrete graph/combinatorial tasks): `environment/baseline.cpp` is **already `-O3` C++17**, compiled out-of-clock by the verifier with locked `-O3 -std=c++17 -fno-fast-math` (zero OpenMP, threads, or compiler-flag gaming).
-- **Test-case design principles & auto-verified worked sample**:
-  - **Verified worked sample (`worked_sample()` + `instruction.md`)**: Include a small concrete example ($N \le 10$) in `instruction.md` and encode `(sample_inp, sample_expected_out)` in `def worked_sample():` inside `tests/task.py` — `eab check` automatically verifies it against `verify()` and the baseline so documented examples can never contain arithmetic errors.
-  - **Progressive scales & hidden OOD holdout (`CASES = 4..12`, recommended `6`)**: Span `2..5` progressive sizes so the largest scale accounts for most of the `0.3 s – 3.0 s` hidden baseline batch runtime (letting asymptotic improvements dominate without small-$N$ startup-overhead distortion), with larger/harder `generate_holdout*` instances stripped from `/app/public_cases.py` and unseen `os.urandom` canary checks applied automatically by the evaluator.
-  - **Natural structural regimes (`TIMING_GROUPS`, optional `1..4` regimes)**: Split into separate timing groups only when the problem naturally exhibits distinct input topologies or conditioning (`effective_speedup` takes the minimum across pooled and per-regime medians); single-regime problems need not invent artificial groups.
-- **8-probe self-verifying mathematical certificate**: `verify(inp, out, ref_out)` must enforce an exact mathematical condition (`primal-dual-gap`, `exact-lp-slackness`, `kkt-implicit-residual`, `operator-invariant`, or `arbitrary-precision-oracle`) and pass all **8 automated adversarial red-team probes** (`eab redteam --require-science`).
-- **Two-Stage Gatekeeper Baseline Absorption (`baseline >= Gatekeeper`)**:
-  - **Proposer local self-check (accessible low-cost model pool)**: Before opening a PR, test your task blind with **any accessible low-cost coding model** (e.g., `deepseek-v4.1-flash`, `gemini-3.5-flash-lite`, lightweight open-weights `Qwen` / `DeepSeek`, or any fast entry-level model tier). Ensure your submitted `1.00×` baseline matches or beats that model (`<= 1.15×`, or fold its clean optimizations into your baseline).
-  - **Official Staging Gatekeeper Absorption**: Before Verified promotion, maintainers run the unified canonical gatekeeper (`deepseek-v4.1-flash`) blind. Any routine vectorization or library speedup (`> 1.15×`) discovered by the gatekeeper is absorbed directly into the official `1.00×` baseline so cheap models start at `~0%` Time Saved on Verified leaderboards.
+- **Authentic provenance (`metadata.provenance`)**: Tasks must capture real computational bottlenecks from published research or established open-source libraries—not contrived puzzle combinations.
+- **Single-thread CPU execution (`cpus = 1`, `gpus = 0`, `allow_internet = false`)**:
+  - `stack = "python"` (default): `environment/baseline.py` is clean, idiomatically vectorized NumPy/SciPy (`15 ms – 10 s` batch runtime); Cython, Numba, `ctypes`, and compilers are disallowed.
+  - `stack = "cpp17"` (discrete graph and combinatorial problems): `environment/baseline.cpp` is written in `-O3` C++17 and compiled out-of-clock with locked `-O3 -std=c++17 -fno-fast-math` flags (no OpenMP, threads, or custom optimization pragmas).
+- **Test-case design and verified worked sample**:
+  - **Worked sample (`worked_sample()` + `instruction.md`)**: Provide a small concrete example ($N \le 10$) in `instruction.md` and return `(sample_inp, sample_expected_out)` from `def worked_sample():` in `tests/task.py`. `eab check` verifies it automatically against `verify()` and the baseline.
+  - **Progressive scales and hidden OOD holdouts (`CASES = 4..12`, typically `6`)**: Span `2..5` progressive sizes so larger inputs dominate the `0.3 s – 3.0 s` hidden batch runtime. Holdout generators (`generate_holdout*`) are stripped from `/app/public_cases.py`, and unseen `os.urandom` canary inputs are tested automatically during grading.
+  - **Natural structural regimes (`TIMING_GROUPS`, optional `2..4` groups)**: Group cases only when the problem naturally exhibits distinct structural topologies or conditioning (`effective_speedup` takes the minimum across pooled and per-group medians).
+- **8-probe mathematical certificate**: `verify(inp, out, ref_out)` must check an exact mathematical property (`primal-dual-gap`, `exact-lp-slackness`, `kkt-implicit-residual`, `operator-invariant`, or `arbitrary-precision-oracle`) and pass all **8 automated adversarial probes** (`eab redteam --require-science`).
+- **Baseline screening**:
+  - **Local pre-check**: Before opening a pull request, run any accessible low-cost coding model (e.g., `deepseek-v4.1-flash`, `gemini-3.5-flash-lite`, or a lightweight open-weights `Qwen` / `DeepSeek` model) blind against your task and verify that your `1.00×` baseline matches or beats it (`<= 1.15×`), folding in any routine improvements.
+  - **Staging calibration**: Prior to **Verified** promotion, maintainers run `deepseek-v4.1-flash` blind and fold any routine vectorization or library speedup (`> 1.15×`) directly into the official `1.00×` baseline.
 
 ---
 
-## 3. Scaffolding & Local Verification
+## 3. Scaffolding & Local Checks
 
 ```bash
 eab new <task-id> --track <track> --certificate <certificate> --stack <python|cpp17> \
   --provenance "<DOI / arXiv / upstream repo>" --proposer @<your-github-handle>
 
-# Complete instruction.md (with a worked sample), README.md, baseline.{py,cpp}, and tests/task.py:
+# Complete instruction.md, README.md, baseline.{py,cpp}, and tests/task.py, then run:
 eab sync <task-id>
 eab check <task-id> --require-science
 eab redteam <task-id> --require-science
@@ -47,13 +47,13 @@ eab redteam <task-id> --require-science
 
 ---
 
-## 4. `Staging → Verified` Promotion & Technical Report Co-Authorship
+## 4. Promotion to `Verified` & Technical Report Co-Authorship
 
-- **Selective promotion from `Staging` to `Verified`**:
-  - Merging a PR places the task in **Staging** (`maintainers/lifecycle.json`), not automatically on the main leaderboard.
-  - To earn **Verified** promotion, a task must survive `deepseek-v4.1-flash` Gatekeeper Absorption and exhibit meaningful frontier headroom: tasks where `≥ 3` frontier model families immediately reach `≥ 85%` Time Saved on first blind evaluation are rejected as already saturated.
-  - **`Reference Oracle` headroom guarantee (`Empirical Oracle` or `Theoretical Oracle`, zero mandatory fast-solver coding for proposers)**: Every Verified task is backed by a **Reference Oracle** confirming real single-core acceleration headroom above the `1.00×` Gatekeeper Baseline—satisfied either by an **Empirical Oracle** (a certified fast solution discovered automatically during official Staging frontier blind calibration, or optionally shared privately by the proposer, archived off-repo to prevent answer leakage while public `solution/solve.sh` acts as Harbor's certificate **Smoke Oracle**) or, when a high-difficulty task stumps all current frontier models (`0%` Time Saved across the board), a **Theoretical Oracle** in `README.md` (`## Baseline & Algorithmic Headroom`) documenting the published complexity gap or structural mathematical room beyond a bare BLAS hardware wall.
+- **From `Staging` to `Verified`**:
+  - Merged tasks enter **Staging** (`maintainers/lifecycle.json`) for calibration.
+  - Promotion to **Verified** requires passing `deepseek-v4.1-flash` baseline screening without immediate multi-family saturation (`≥ 3` model families reaching `≥ 85%` Time Saved on first blind evaluation).
+  - **Reference Oracle (`Empirical Oracle` or `Theoretical Oracle`)**: Task authors are **not** required to write a fast solver. Public `solution/solve.sh` runs the `1.00×` baseline as Harbor's certificate **Smoke Oracle**, while genuine acceleration headroom above `1.00×` is established either by an **Empirical Oracle** (a certified fast solution obtained during Staging blind calibration or shared privately by the author, archived off-repo) or, when a difficult task stumps all current frontier models (`0%` Time Saved), by a **Theoretical Oracle** in `README.md` (`## Baseline & Algorithmic Headroom`) documenting published asymptotic or structural headroom beyond an irreducible BLAS bound.
 - **Attribution & Co-Authorship**:
-  - Every task promoted to **Verified** carries **permanent proposer attribution** on the live leaderboard and in `benchmark.json`.
-  - **`≥ 2` distinct accepted Verified tasks**: Invitation to join the `EndlessAccelBench v1.0` Technical Report as **Co-Author**.
-  - **Non-isomorphic counting rule**: Multiple tasks built on the same underlying acceleration mechanism dressed in different domain shells (e.g., multiple tree-DP variants or similar banded-matrix tasks) count as at most **1** task toward Co-Authorship.
+  - Every **Verified** task carries permanent proposer credit on the live leaderboard and in `benchmark.json`.
+  - Contributors with **2 or more distinct tasks promoted to Verified** are invited to co-author the `EndlessAccelBench v1.0` Technical Report.
+  - **Non-isomorphic rule**: Tasks built on the same underlying acceleration mechanism under different domain wrappers (for example, multiple tree-DP variants or closely related banded-matrix formulations) count as at most **1** task toward co-authorship.

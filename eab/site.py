@@ -91,11 +91,11 @@ def _hero(snap: Row, peak: float) -> str:
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
     stages = [
-        ("baseline", "Gatekeeper 1.00×", "Routine tweaks → 0%"),
-        ("certificate", "8-probe certificate", "Exact math · OOD + canary"),
-        ("staging", "Staging & Oracles", "Empirical / Theoretical Oracle"),
-        ("verified", "0–100% Time Saved", "1 − 1/S & Solved ≥2×"),
-        ("retired", "Endless rotation", "Retire ≥85% × 3 families"),
+        ("baseline", "1.00× baseline", "Screened against routine tweaks"),
+        ("certificate", "Exact verification", "8 red-team probes · OOD tests"),
+        ("staging", "Staging calibration", "Empirical or Theoretical Oracle"),
+        ("verified", "Time Saved ranking", "Mean 1 − 1/S · Solved ≥2×"),
+        ("retired", "Suite rotation", "Retires at ≥85% across 3 families"),
     ]
     flow = "".join(
         f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
@@ -120,9 +120,9 @@ def _hero(snap: Row, peak: float) -> str:
       <div>
         <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Python &amp; C++17 -O3 <span>/</span> Suite {escape(suite)}</p>
         <h1>Endless<em>Accel</em>Bench</h1>
-        <p class="subtitle">How fast can an AI agent make an algorithm — without breaking the math?</p>
-        <p class="intro">Each task comes from real scientific literature or open-source libraries with a gatekeeper-tightened 1.00× single-CPU baseline (vectorized NumPy/SciPy or locked <code>-O3</code> C++17) and an <b>Empirical</b> or <b>Theoretical Oracle</b>.
-        Routine optimizations score 0% — agents are ranked by stationary <b>Time Saved (%)</b> (<code>1 − 1/S</code> in 0–100%) and <b>Solved ≥2×</b> under an 8-probe mathematical certificate.</p>
+        <p class="subtitle">Evaluating AI agents on certified single-CPU algorithmic acceleration.</p>
+        <p class="intro">Tasks are drawn from published research papers and open-source scientific libraries in vectorized Python or <code>-O3</code> C++17, with routine optimizations already folded into the 1.00× baseline.
+        Submissions must satisfy an exact mathematical certificate on unseen multi-scale inputs and are ranked by <b>Time Saved</b> (<code>1 − 1/S</code>) and <b>Solved ≥2×</b>.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
@@ -234,16 +234,15 @@ def _ranking(
             "</div></div>"
         )
     effort_clause = (
-        "Each thinking-effort tier is ranked separately. "
+        "Reasoning-effort tiers are listed separately."
         if show_effort
-        else "Each harness uses its single best complete (model, effort) run (no cross-run cherry-picking). "
+        else "Each harness is scored by its single best complete (model, effort) run without cross-run cherry-picking."
     )
     table = _table(headers, body, kind + " ranking", sortable=True, left_cols=left_cols)
     return header_bar + table + (
-        '<p class="fine"><b>How to read:</b> Ranked by <b>Time saved (%)</b> — stationary mean CPU runtime fraction '
-        'eliminated over the gatekeeper-tightened 1.00× baseline (<code>100 × (1 − 1/S)</code> in [0%, 100%); failed '
-        'certificates or &lt; 1.05× noise deadzone score 0%). <b>Solved &ge;2×</b> counts tasks passing the exact math '
-        'certificate with &ge; 2.0× algorithmic speedup; <b>Geomean</b> reports raw geometric-mean speedup (×). '
+        '<p class="fine"><b>Metrics:</b> <b>Time saved</b> is the mean percentage of baseline runtime eliminated '
+        'across verified tasks (<code>100 × (1 − 1/S)</code>; runs that fail verification or fall below 1.05× score 0%). '
+        '<b>Solved &ge;2×</b> counts verified tasks accelerated by at least 2.0×, and <b>Geomean</b> reports the geometric-mean speedup. '
         + effort_clause + "</p>"
     )
 
@@ -274,9 +273,9 @@ def _matrix(active: List[Row], runs: List[Run], limits: Dict[str, float], noise_
             f'{"".join(cells)}<td><strong>{limit:.3f}×</strong></td></tr>'
         )
     return (
-        '<p class="note"><b>Speedup &amp; runtime saved on every task</b> · Each cell shows raw speedup over the '
-        'gatekeeper-tightened 1.00× baseline and stationary CPU time saved (<code>1 − 1/S</code>; &lt; 1.05× or invalid = 0%). '
-        'Highlighted cells mark the fastest blind run on that task.</p>'
+        '<p class="note"><b>Per-task speedup and time saved</b> · Each cell reports speedup over the 1.00× baseline '
+        'and percentage of runtime saved (<code>1 − 1/S</code>; runs below 1.05× or failing verification score 0%). '
+        'Highlighted cells mark the fastest blind run on each task.</p>'
         '<div class="matrix">' + _table(headers, body, "Per-task speedup matrix") + "</div>"
     )
 
@@ -313,8 +312,8 @@ def _task_records(tasks: List[Row], runs: List[Run], limits: Dict[str, float]) -
             f'<td>{holder_html}</td></tr>'
         )
     return (
-        '<p class="note"><b>Best-known record S* on every verified task</b> · Combines controlled blind sweeps '
-        'and open arena solver PRs without penalizing single-task contributors on unsubmitted tasks.</p>'
+        '<p class="note"><b>Best-known speedup S* per verified task</b> · Fastest certified speedup observed across '
+        'official blind evaluations and archived benchmark records.</p>'
         + _table(["Verified task", "Record S*", "Paired median", "Record holder"], body, "Per-task records", left_cols=(3,))
     )
 
@@ -325,7 +324,7 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
     arena_panel = (
         _task_records(snap["active_problems"], runs, limits)
         + '<p class="note" style="margin-top:1.75rem"><b>Full-suite Model × Harness configurations</b> · '
-        'Controlled blind sweeps separated by (harness, model, thinking effort).</p>'
+        'Controlled blind evaluations separated by harness, model, and reasoning effort.</p>'
         + _ranking(
             boards["blind_pairs"],
             "Model × Harness",
@@ -337,14 +336,14 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
         ("models", icon("model") + "Models", _ranking(
             boards["blind_models"],
             "Model",
-            note="Controlled blind runs · Gatekeeper-tightened 1.00× baseline, isolated workspace, ranked by stationary Time saved (%).",
+            note="Controlled blind evaluations on a locked single-thread CPU host, ranked by mean Time Saved (%).",
             best_key="best_for_model",
             best_label="Best per model",
         )),
         ("harnesses", icon("harness") + "Agent Harnesses", _ranking(
             boards["blind_harnesses"],
             "Agent harness",
-            note="Controlled blind runs · Best single complete (model, thinking effort) run per agent scaffold (no multi-run cherry-picking).",
+            note="Controlled blind evaluations · Best single complete (model, reasoning effort) run per agent harness.",
         )),
         ("matrix", icon("matrix") + "Per-Task Matrix", _matrix(snap["active_problems"], runs, limits, noise_floor)),
         ("arena", icon("arena") + "All-Time Records", arena_panel),
@@ -511,14 +510,14 @@ def _explorer(snap: Row, runs: List[Run], limits: Dict[str, float], out: Path) -
 
 def _llms(snap: Row, limits: Dict[str, float]) -> str:
     lines = [
-        "# EndlessAccelBench", "", "> Harbor-native, mathematically certified single-thread algorithmic acceleration.",
+        "# EndlessAccelBench", "", "> Harbor-native benchmark for single-CPU algorithmic acceleration with exact mathematical verification.",
         "", snap["canary"], "", f'Version {snap["version"]} · revision {snap["revision"]}',
         "Only verified tasks count toward rankings. Staging tasks await calibration. Retired tasks remain archived.",
-        "Raw speedup is relative to the task's gatekeeper-tightened 1.00× baseline. S* tracks all-time records.",
-        "Rank primarily by stationary Time Saved (%) = mean(100 * (1 - 1/S)) over active tasks (failed certificates or "
-        "S < 1.05× score 0%), then Solved >=2× binary pass rate, then geometric-mean speedup (×).",
-        "Models and Arena pair standings treat each (model, reasoning_effort) tier as a separate entry.",
-        "Use the task_limits mapping for S*. Task best_known_speedup records the arena reference.",
+        "Raw speedup is measured relative to each task's 1.00× baseline. S* tracks all-time certified records.",
+        "Submissions are ranked by mean Time Saved (%) = mean(100 * (1 - 1/S)) over active verified tasks (failed certificates or "
+        "S < 1.05× score 0%), followed by Solved >=2× and geometric-mean speedup (×).",
+        "Model and Model × Harness standings report each (model, reasoning_effort) tier separately.",
+        "Use the task_limits mapping for S*. Task best_known_speedup records the archived reference record.",
         "", "## Resources", "", f"- [Snapshot]({HOME}benchmark.json)", f"- [Evaluation]({HOME}docs/#evaluation)",
         f"- [Contributors]({HOME}contributors/)", f"- [Lifecycle]({HOME}docs/#lifecycle)", f"- [Repository]({REPO})",
     ]

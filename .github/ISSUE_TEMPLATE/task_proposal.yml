@@ -1,5 +1,5 @@
 name: Propose a New Algorithmic Task
-description: Share a 4-part real-problem abstract (literature/library provenance, progressive scales, math certificate, and strong 1.00x baseline) before opening a single-task Harbor PR.
+description: Outline provenance, multi-scale test design, exact mathematical verification, and your 1.00x baseline before opening a single-task Harbor PR.
 title: "[Task Proposal] "
 labels: ["task-proposal"]
 body:
@@ -19,16 +19,16 @@ body:
   - type: dropdown
     id: stack
     attributes:
-      label: Single-CPU Iso-Language Stack
+      label: Single-CPU Execution Stack
       options:
-        - python (Vectorized NumPy / SciPy — zero Cython/Numba/compilers)
-        - cpp17 (Locked -O3 -std=c++17 -fno-fast-math — discrete graph/combinatorial tasks)
+        - python (Vectorized NumPy / SciPy — no Cython, Numba, or compilers)
+        - cpp17 (Compiled with locked -O3 -std=c++17 -fno-fast-math — discrete graph/combinatorial tasks)
     validations:
       required: true
   - type: dropdown
     id: certificate
     attributes:
-      label: Self-Verifying Mathematical Certificate Class
+      label: Mathematical Certificate Class
       options:
         - primal-dual-gap (Primal-Dual Duality Gap Certificate)
         - exact-lp-slackness (Exact Rational/Integer Primal-Dual Complementary Slackness)
@@ -40,21 +40,21 @@ body:
   - type: textarea
     id: provenance
     attributes:
-      label: 1. Real-World Literature or Open-Source Library Provenance
-      description: Cite the exact published paper (DOI / arXiv + equation numbers) or upstream open-source library function/commit where this bottleneck arises naturally (no synthetic Franken-math).
+      label: 1. Literature or Open-Source Library Provenance
+      description: Cite the published paper (DOI / arXiv + equation numbers) or upstream open-source library function/commit where this bottleneck arises.
     validations:
       required: true
   - type: textarea
     id: math_check
     attributes:
-      label: 2. Exact Mathematical Certificate & Progressive Multi-Scale Plan
-      description: State the exact equations/tolerances checked by verify(inp, out, ref_out) (no loose np.allclose), the concrete worked sample, and the progressive public/hidden OOD scale plan (plus optional natural TIMING_GROUPS regimes).
+      label: 2. Mathematical Certificate & Multi-Scale Test Design
+      description: State the exact mathematical conditions checked by verify(inp, out, ref_out), the small worked sample, and the progressive public/holdout input scales (plus optional TIMING_GROUPS if distinct structural regimes exist).
     validations:
       required: true
   - type: textarea
     id: baseline
     attributes:
-      label: 3. Gatekeeper-Tightened 1.00x Baseline & Deep Algorithmic Headroom
-      description: Note which accessible low-cost gatekeeper model (e.g., deepseek-v4.1-flash, gemini-3.5-flash-lite, lightweight Qwen, or fast-tier model) you checked your 1.00x baseline against (<= 1.15x), and what deeper mathematical/algorithmic reformulation unlocks 2x-15x+ frontier speedup.
+      label: 3. 1.00x Baseline & Algorithmic Headroom
+      description: Note the clean single-thread 1.00x baseline, which accessible fast model you plan to screen it against locally (<= 1.15x), and what deeper mathematical or algorithmic structure unlocks 2x-15x+ acceleration (Empirical or Theoretical Oracle).
     validations:
       required: true

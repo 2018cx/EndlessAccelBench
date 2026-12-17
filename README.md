@@ -1,13 +1,17 @@
-<h1 align="center">EndlessAccelBench: Certified Algorithmic Acceleration for AI Agents</h1>
+<h1 align="center">EndlessAccelBench</h1>
 
 <p align="center">
-  <a href="https://halley-lab.github.io/EndlessAccelBench/"><img src="eab/static/mark.svg" width="84" height="84" alt="EndlessAccelBench"></a>
+  <a href="https://halley-lab.github.io/EndlessAccelBench/"><img src="eab/static/mark.svg" width="80" height="80" alt="EndlessAccelBench"></a>
+</p>
+
+<p align="center">
+  <b>Benchmarking AI agents on single-CPU algorithmic acceleration with exact mathematical verification</b>
 </p>
 
 <p align="center">
   <a href="https://halley-lab.github.io/EndlessAccelBench/#leaderboards"><img alt="Leaderboard" src="https://img.shields.io/badge/Leaderboard-244cb3?style=for-the-badge"></a>
   <a href="https://halley-lab.github.io/EndlessAccelBench/docs/"><img alt="Docs" src="https://img.shields.io/badge/Docs-105864?style=for-the-badge"></a>
-  <a href="https://halley-lab.github.io/EndlessAccelBench/contributors/"><img alt="Contribute Tasks" src="https://img.shields.io/badge/Contribute_Tasks-f26b35?style=for-the-badge"></a>
+  <a href="https://halley-lab.github.io/EndlessAccelBench/contributors/"><img alt="Contribute" src="https://img.shields.io/badge/Contribute-f26b35?style=for-the-badge"></a>
 </p>
 
 <p align="center">
@@ -18,15 +22,15 @@
 
 ## Overview
 
-[EndlessAccelBench](https://halley-lab.github.io/EndlessAccelBench/) evaluates frontier AI agents on **certified single-CPU algorithmic acceleration** across real scientific and computational bottlenecks. Each task runs inside a 1-CPU [Harbor](https://harborframework.com/) container (`Python` NumPy/SciPy or locked `-O3` `C++17`), starts from a **gatekeeper-tightened `1.00×` baseline** (absorbing routine optimizations found by low-cost models), and verifies outputs with an **exact mathematical certificate** across progressive out-of-distribution hidden holdouts.
+[EndlessAccelBench](https://halley-lab.github.io/EndlessAccelBench/) evaluates AI models and coding agents on single-CPU algorithmic acceleration. Tasks are drawn from published research papers and open-source scientific libraries, and run inside isolated 1-CPU [Harbor](https://harborframework.com/) containers using either vectorized Python (`NumPy` / `SciPy`) or `C++17` (`-O3`). Given a clean `1.00×` reference implementation, an agent must produce a faster solver whose outputs satisfy an exact mathematical certificate—such as primal-dual optimality gaps, KKT residuals, or algebraic invariants—on unseen multi-scale test inputs.
 
-EndlessAccelBench evolves continuously alongside frontier models: new tasks enter **Staging**, promote to **Verified** backed by an **Empirical** or **Theoretical Oracle**, and **retire** when saturated (`≥ 85%` Time Saved across `≥ 3` model families). Agents are ranked by stationary **`Time Saved (%)`** (`100 × (1 − 1/S) ∈ [0%, 100%)`, emitted natively as Harbor's `[0, 1)` reward; `< 1.05×` or failed certificate scores `0%`) and **`Solved ≥2×`**.
+Before a task enters the benchmark, we screen it with a fast, low-cost model (`deepseek-v4.1-flash`) and fold any routine vectorization or library-level improvements directly into the `1.00×` baseline. Agents are ranked primarily by **Time Saved**, the average percentage of baseline runtime eliminated across the suite (`1 − 1/S` for a speedup of `S×`, mapped directly to Harbor's `[0, 1)` reward), alongside **Solved ≥2×**, the share of tasks accelerated by at least `2×`. Submissions that fail verification or fall below the `1.05×` timing-noise floor receive `0%`.
 
-Compare models and harnesses on the [live leaderboard](https://halley-lab.github.io/EndlessAccelBench/#leaderboards), browse all tasks in the [task explorer](https://halley-lab.github.io/EndlessAccelBench/#tasks), and read the [documentation](https://halley-lab.github.io/EndlessAccelBench/docs/) for full scoring and lifecycle details.
+Rather than remaining static as models improve, EndlessAccelBench rotates tasks through versioned suites. New submissions enter **Staging** for automated certificate red-teaming and blind calibration, advance to the active **Verified** suite once an empirical or theoretical oracle confirms genuine acceleration headroom, and retire once at least three model families save `85%` or more of baseline runtime.
 
-## Suite `v0.5` Snapshot
+## Leaderboard (`Suite v0.5`)
 
-**12 Verified tasks** across 6 scientific and algorithmic tracks (`sequence-matrix-kernels`, `convex-optimal-transport`, `graph-combinatorial`, `linear-algebra-pde`, `signal-statistics`, `algebra-geometry-coding`), evaluated blind on each model's matched native agent harness:
+`Suite v0.5` comprises **12 verified tasks** across six computational domains, evaluated blind in each model's native agent harness on a locked single-thread CPU host:
 
 | Model | Harness | Effort | Time Saved | Solved ≥2× | Geomean |
 | :--- | :--- | :--- | ---: | ---: | ---: |
@@ -35,29 +39,31 @@ Compare models and harnesses on the [live leaderboard](https://halley-lab.github
 | `gemini-4-hydrogen` | Antigravity | `xhigh` | 63.7% | 10/12 | 3.10× |
 | `gemini-4-carbon` | Antigravity | `high` | 54.5% | 8/12 | 2.42× |
 | `claude-opus-5-5` | Claude Code | `xhigh` | 35.9% | 3/12 | 1.73× |
-| `deepseek-v4.1-flash` *(gatekeeper)* | Claude Code | `high` | 9.4% | 0/12 | 1.11× |
+| `deepseek-v4.1-flash` *(baseline screen)* | Claude Code | `high` | 9.4% | 0/12 | 1.11× |
 
-## Running the Benchmark
+Explore per-task speedups, harness comparisons, and full task source files on the [live leaderboard](https://halley-lab.github.io/EndlessAccelBench/#leaderboards) and [task explorer](https://halley-lab.github.io/EndlessAccelBench/#tasks), or see the [documentation](https://halley-lab.github.io/EndlessAccelBench/docs/) for evaluation and lifecycle details.
 
-Install the CLI and export the active Verified task suite for [Harbor](https://harborframework.com/docs):
+## Quickstart
+
+Install the `eab` package and export the active verified suite in [Harbor](https://harborframework.com/docs) format:
 
 ```bash
 pip install -e ".[science]"
 eab export --out _export
 ```
 
-Run the smoke oracle (`1.00×` baseline certificate check) or evaluate an agent and model with Harbor:
+Verify container and certificate health with Harbor's `oracle` agent (which runs the `1.00×` baseline without exposing fast reference solutions), or evaluate an agent and model:
 
 ```bash
 harbor run -p _export/tasks --agent oracle
 
 harbor run -p _export/tasks \
-   --agent codex \
-   --model openai/gpt-6.3-astra \
-   --n-concurrent 4
+  --agent codex \
+  --model openai/gpt-6.3-astra \
+  --n-concurrent 4
 ```
 
-Import a Harbor run or inspect tasks and scores locally:
+Import a completed Harbor job or inspect tasks and standings locally:
 
 ```bash
 eab import-harbor jobs/<timestamp> --harness codex --model gpt-6.3-astra --effort xhigh
@@ -67,21 +73,20 @@ eab scores
 
 ## Contributing Tasks
 
-> [!IMPORTANT]
-> Contributors with **`≥ 2` distinct non-isomorphic tasks promoted to Verified** are invited as **Co-Authors** on the `EndlessAccelBench v1.0` Technical Report. Every Verified task carries permanent proposer credit on the [website](https://halley-lab.github.io/EndlessAccelBench/contributors/).
+We welcome real computational bottlenecks from published research (DOI or arXiv) and open-source scientific software. Task authors provide a clean `1.00×` baseline and an exact mathematical verifier; you do **not** need to supply a fast solution.
 
-We welcome real computational bottlenecks from published research (DOI/arXiv) and open-source scientific libraries. Proposers do **not** need to hand-code a fast Oracle solver. The contribution flow is **Propose → Build → Review**:
+Every task promoted to **Verified** carries permanent proposer attribution on the leaderboard. Contributors with **two or more distinct (non-isomorphic) Verified tasks** are invited to co-author the `EndlessAccelBench v1.0` Technical Report.
 
-1. **Propose** your task via a [Task Proposal Issue](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) to align on provenance, baseline, and mathematical certificate before implementation.
-2. **Build** the task (`1` task per PR) with `eab new`, verify locally (`eab sync`, `eab check --require-science`, `eab redteam --require-science`), and open a pull request following [CONTRIBUTING.md](CONTRIBUTING.md).
-3. **Review:** Tasks undergo 8-probe certificate red-teaming, gatekeeper baseline absorption, and blind frontier calibration before promotion from **Staging** to **Verified** (all model evaluations run centrally in blind sweeps to prevent solution leakage).
+1. **Propose** — Open a [Task Proposal Issue](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) to confirm provenance, baseline scope, and certificate design before writing code.
+2. **Build** — Scaffold the task with `eab new` (one task per pull request), verify locally with `eab sync`, `eab check --require-science`, and `eab redteam --require-science`, and open a pull request following [CONTRIBUTING.md](CONTRIBUTING.md).
+3. **Calibrate** — Maintainers run eight adversarial certificate probes, baseline screening, and blind frontier evaluations before promoting the task from **Staging** to **Verified**. All model evaluations run centrally in blind sweeps so fast solutions never leak into public training data.
 
 ## Citation
 
 ```bibtex
 @software{EndlessAccelBench_2026,
   author = {{Halley-Lab and EndlessAccelBench Contributors}},
-  title  = {{EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems}},
+  title  = {{EndlessAccelBench: Benchmarking AI Agents on Certified Algorithmic Acceleration}},
   year   = {2026},
   url    = {https://github.com/Halley-Lab/EndlessAccelBench}
 }

@@ -102,11 +102,11 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
             f'<li><strong>{escape(t["label"])}</strong><code>{escape(t["slug"])}</code><span>{status}</span></li>'
         )
     gates = [
-        "Cites real literature (DOI/arXiv) or an upstream open-source library bottleneck (zero synthetic Franken-math).",
-        "Runs on 1 CPU core under iso-language parity: clean vectorized NumPy/SciPy or locked -O3 C++17 (no OpenMP/Cython/Numba).",
-        "Includes an auto-verified worked_sample(), progressive hidden OOD scales (4–12 cases, largest scale dominating runtime), and passes Two-Stage Gatekeeper Absorption (local accessible gatekeeper check + official deepseek-v4.1-flash absorption into 1.00×).",
-        "Checks answers with an exact mathematical certificate — never loose np.allclose.",
-        "Submits 1 task per PR after a Task Proposal Issue (all model runs are centralized blind sweeps; no external solution PRs).",
+        "Cites a published paper (DOI or arXiv) or an upstream open-source scientific library bottleneck.",
+        "Runs on 1 CPU core in vectorized Python (NumPy/SciPy) or C++17 (-O3), with no multi-threading, Cython, or Numba.",
+        "Includes an auto-verified worked_sample(), progressive multi-scale hidden OOD tests, and a 1.00× baseline screened against routine optimizations.",
+        "Verifies outputs with an exact mathematical certificate rather than loose elementwise tolerances.",
+        "Submits one task per pull request following an approved Task Proposal Issue.",
     ]
     probes = [
         "Accepts the 1.00× baseline’s own output.",
@@ -124,25 +124,25 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
         "eab redteam my-task --require-science"
     )
     return f"""<div class="subhead"><p class="kicker">Community</p><h1>Contributors</h1>
-    <p class="intro">Propose a real scientific or algorithmic bottleneck with progressive hidden scales, a strong 1.00× baseline, and an unforgeable math certificate.</p></div>
+    <p class="intro">Contribute real computational bottlenecks from scientific research and open-source software, paired with a clean 1.00× baseline and an exact mathematical verifier.</p></div>
     <h2 class="sr-only">Contribution records</h2>{people}
     <section class="section" id="scope"><h2>What makes a good task?</h2>
       <div class="duo rubric">
         <div><h3>What we look for</h3><ul>
-          <li><b>Real-world provenance:</b> Grounded in a published paper (DOI/arXiv + eq.) or real scientific/algorithmic library slow path.</li>
-          <li><b>Progressive data scales &amp; gatekeeper-tightened baseline:</b> Vectorized Python or locked <code>-O3</code> C++17 baseline pre-checked against an accessible fast gatekeeper (and absorbed against <code>deepseek-v4.1-flash</code> in Staging so cheap models score ~0% Time Saved), while deeper math unlocks 2×–15×+ across larger scales.</li>
-          <li><b>Exact math check:</b> Duality gap, exact LP slackness, KKT/PDE residual, or algebraic invariant.</li>
+          <li><b>Published provenance:</b> Grounded in a research paper (DOI or arXiv with equation references) or an upstream scientific library slow path.</li>
+          <li><b>Clean baseline, deep headroom:</b> Vectorized Python or <code>-O3</code> C++17 baseline screened against a fast model so routine tweaks gain nothing, while deeper algorithmic insight unlocks 2×–15×+ across progressive input scales.</li>
+          <li><b>Exact mathematical certificate:</b> Primal-dual optimality gap, exact LP slackness, KKT or operator residual, or high-precision algebraic invariant.</li>
         </ul></div>
-        <div><h3>What we skip</h3><ul>
-          <li><b>No synthetic Franken-math:</b> Artificially stitched constraints with no real scientific or systems origin.</li>
-          <li><b>No external solution PRs:</b> All model &amp; harness evaluations run centrally in blind sweeps to prevent answer leakage.</li>
-          <li><b>No GPU/training infra or slow toy loops:</b> Unvectorized Python loops, artificial delays, and multi-GPU infra are out of scope.</li>
+        <div><h3>What is out of scope</h3><ul>
+          <li><b>Contrived puzzle combinations:</b> Artificially stitched constraints with no authentic scientific or engineering origin.</li>
+          <li><b>External solver submissions:</b> All model and harness evaluations run centrally in blind sweeps so fast solutions never leak into public corpora.</li>
+          <li><b>Trivial slow loops or GPU infrastructure:</b> Unvectorized Python loops, artificial delays, CUDA/Triton kernels, and multi-GPU serving stacks.</li>
         </ul></div>
       </div>
     </section>
     <section class="section" id="tracks"><h2>Domain tracks</h2>
-      <p class="note">{counts["tracks_covered"]} of {counts["tracks_total"]} tracks have a verified task.
-      Open a Task Proposal Issue first (serial review: 1 task per PR).</p>
+      <p class="note">{counts["tracks_covered"]} of {counts["tracks_total"]} tracks have verified tasks.
+      Open a Task Proposal Issue before starting implementation (one task per pull request).</p>
       <ul class="tracks">{"".join(tracks)}</ul>
       <h3>Create a task in 3 commands</h3>
       {command('eab new my-task --track linear-algebra-pde --certificate kkt-implicit-residual --provenance "DOI / arXiv" --proposer @your-handle')}
@@ -155,6 +155,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
       <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.
-      Contributors with <b>2 or more distinct tasks promoted to Verified</b> are invited as <b>Co-Authors</b> on the EndlessAccelBench v1.0 Technical Report (isomorphic variants sharing the same underlying algorithmic mechanism count once; promotion from Staging to Verified requires surviving Gatekeeper Absorption without immediate multi-family saturation and having a verified <b>Reference Oracle</b> — either an <b>Empirical Oracle</b> from Staging blind calibration or, for 0% frontier tasks, a <b>Theoretical Oracle</b> documenting structural/asymptotic headroom beyond a bare BLAS hardware wall).</p>
+      Contributors with <b>2 or more distinct tasks promoted to Verified</b> are invited to co-author the EndlessAccelBench v1.0 Technical Report.</p>
+      <p class="note">Variants sharing the same underlying acceleration mechanism count as a single task. Promotion from Staging to Verified requires passing baseline screening without immediate multi-family saturation, backed by an <b>Empirical Oracle</b> or <b>Theoretical Oracle</b> confirming genuine algorithmic headroom.</p>
       <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

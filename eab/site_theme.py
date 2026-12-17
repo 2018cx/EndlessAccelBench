@@ -113,7 +113,7 @@ def page(section: str, version: str, body: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{title}</title>
-  <meta name="description" content="Benchmarking AI models and agent harnesses on single-CPU algorithmic acceleration with exact mathematical verification.">
+  <meta name="description" content="Beyond passing tests: benchmarking AI agents on open-ended algorithmic acceleration under exact mathematical verification.">
   <link rel="icon" href="{base}mark.svg" type="image/svg+xml">
   <script>try{{const theme=localStorage.getItem('eab-theme');if(theme)document.documentElement.dataset.theme=theme}}catch{{}}</script>
   <link rel="stylesheet" href="{base}site.css">
@@ -128,7 +128,7 @@ def page(section: str, version: str, body: str) -> str:
   <button class="theme" title="Toggle light and dark themes" aria-label="Toggle light and dark themes">{icon("theme")}</button>
 </nav></header>
 <main id="content" class="wrap">{body}</main>
-<footer class="wrap"><span><a href="https://github.com/Halley-Lab">Halley-Lab</a> · EndlessAccelBench v{escape(version)}</span>
+<footer class="wrap"><span><a href="https://github.com/Halley-Lab">Halley-Lab</a> · EndlessAccelBench</span>
 <div><a href="{base}benchmark.json">benchmark.json</a><a href="{base}llms.txt">llms.txt</a><a href="{REPO}">GitHub {icon("out")}</a></div></footer>
 <div id="notice" role="status"></div>
 </body></html>

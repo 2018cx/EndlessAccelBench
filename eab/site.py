@@ -91,11 +91,11 @@ def _hero(snap: Row, peak: float) -> str:
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
     stages = [
-        ("baseline", "1.00× baseline", "Screened against routine tweaks"),
-        ("certificate", "Exact verification", "8 red-team probes · OOD tests"),
-        ("staging", "Staging calibration", "Empirical or Theoretical Oracle"),
+        ("baseline", "Strong 1.00× baseline", "Routine tweaks score 0%"),
+        ("certificate", "Exact math certificate", "Duality, KKT & invariants"),
+        ("staging", "Staging calibration", "Red-teaming & Oracle check"),
         ("verified", "Time Saved ranking", "Mean 1 − 1/S · Solved ≥2×"),
-        ("retired", "Suite rotation", "Retires at ≥85% across 3 families"),
+        ("retired", "Endless rotation", "Saturated tasks retire at ≥85%"),
     ]
     flow = "".join(
         f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
@@ -107,7 +107,6 @@ def _hero(snap: Row, peak: float) -> str:
         ("harbor", "Harbor", command("eab export --out _export\n" + harbor_run)),
         ("local", "Local CLI", command('pip install -e ".[science]"\neab scores')),
     ])
-    suite = snap.get("suite_version", "v" + str(snap["version"]))
     top_blind = boards["blind_models"][0] if boards.get("blind_models") else None
     top_saved = float(top_blind["time_saved_pct"]) if top_blind else 0.0
     top_lbl = (
@@ -118,11 +117,10 @@ def _hero(snap: Row, peak: float) -> str:
     return f"""
     <div class="hero">
       <div>
-        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Python &amp; C++17 -O3 <span>/</span> Suite {escape(suite)}</p>
+        <p class="kicker">Halley-Lab <span>/</span> Open-Ended Algorithmic Acceleration</p>
         <h1>Endless<em>Accel</em>Bench</h1>
-        <p class="subtitle">Evaluating AI agents on certified single-CPU algorithmic acceleration.</p>
-        <p class="intro">Tasks are drawn from published research papers and open-source scientific libraries in vectorized Python or <code>-O3</code> C++17, with routine optimizations already folded into the 1.00× baseline.
-        Submissions must satisfy an exact mathematical certificate on unseen multi-scale inputs and are ranked by <b>Time Saved</b> (<code>1 − 1/S</code>) and <b>Solved ≥2×</b>.</p>
+        <p class="subtitle">Beyond passing tests: can AI agents discover faster algorithms without breaking the math?</p>
+        <p class="intro">Pass/fail coding benchmarks saturate as soon as an agent writes any working code. EndlessAccelBench starts from a strong 1.00× implementation of a real scientific or engineering bottleneck—where superficial tweaks score 0%—and measures how much runtime agents can eliminate through deeper algorithms under exact mathematical verification.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
@@ -434,7 +432,7 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     stack = task.get("stack", "python")
     tags = [pool.title(), tier.replace("-", " ").title(), TRACKS.get(track, track), CERTS.get(cert, cert)]
     if stack == "cpp17":
-        tags.append("C++17 -O3")
+        tags.append("C++17")
     badges = "".join(f'<span>{escape(tag)}</span>' for tag in tags)
     files = []
     t_arts = _artifacts_for_task(task)

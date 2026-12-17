@@ -130,7 +130,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
       <div class="duo rubric">
         <div><h3>What we look for</h3><ul>
           <li><b>Published provenance:</b> Grounded in a research paper (DOI or arXiv with equation references) or an upstream scientific library slow path.</li>
-          <li><b>Clean baseline, deep headroom:</b> Vectorized Python or <code>-O3</code> C++17 baseline screened against a fast model so routine tweaks gain nothing, while deeper algorithmic insight unlocks 2×–15×+ across progressive input scales.</li>
+          <li><b>Strong baseline, deep algorithmic headroom:</b> A clean single-core 1.00× baseline screened against a fast model so superficial tweaks gain nothing, while deeper mathematical or algorithmic insight unlocks 2×–15×+ across larger input scales.</li>
           <li><b>Exact mathematical certificate:</b> Primal-dual optimality gap, exact LP slackness, KKT or operator residual, or high-precision algebraic invariant.</li>
         </ul></div>
         <div><h3>What is out of scope</h3><ul>

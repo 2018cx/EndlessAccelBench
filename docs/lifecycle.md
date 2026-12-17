@@ -9,9 +9,9 @@ Newly merged tasks enter **Staging** prior to leaderboard admission. During Stag
 - Tasks that are already saturated on initial blind evaluation (`≥ 3` model families achieving `≥ 85%` Time Saved) are not promoted to `Verified`.
 - **Reference Oracles (`Empirical Oracle` or `Theoretical Oracle`)**: Every task promoted to **Verified** has confirmed single-CPU headroom above `1.00×`—either an off-repo **Empirical Oracle** from blind calibration (or an optional private proposer solver, while public `solution/solve.sh` runs the `1.00×` baseline as a **Smoke Oracle**), or, for difficult tasks where all current frontier models score `0%`, a **Theoretical Oracle** in `README.md` (`## Baseline & Algorithmic Headroom`) documenting known asymptotic or structural headroom beyond an irreducible BLAS floor. Use `eab ls --staging` to inspect candidate tasks.
 
-## Verified suite (`Suite v0.5`)
+## Verified suite
 
-Maintainers run `eab verify` to promote a calibrated task and assign its difficulty tier (`tier-1`, `tier-2`, or `tier-3`). Only active Verified tasks count toward `Time Saved (%)` and `Solved ≥2×` standings and appear in default `eab export` releases. Whenever the active task set or baseline calibration changes, `suite_version` in `eab.json` increments (`v0.1` → `v0.5`) and earlier evaluation files move to `evaluations/archive_<version>/`, preserving exact suite and host provenance.
+Maintainers run `eab verify` to promote a calibrated task and assign its difficulty tier (`tier-1`, `tier-2`, or `tier-3`). Only active Verified tasks count toward `Time Saved (%)` and `Solved ≥2×` standings and appear in default `eab export` releases. Whenever the active task set or baseline calibration changes, `suite_version` in `eab.json` increments and earlier evaluation files move to `evaluations/archive_<version>/`, preserving exact suite and host provenance.
 
 ## Saturation retirement
 

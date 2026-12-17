@@ -51,4 +51,3 @@ eab redteam <task-id> --require-science
 
 - Every task promoted to **Verified** carries **permanent proposer attribution** on the live leaderboard and in `benchmark.json`.
 - **`≥ 2` accepted Verified tasks**: Invitation to join the `EndlessAccelBench v1.0` Technical Report as **Co-Author**.
-- **`1` accepted Verified task** (or a verified certificate/baseline vulnerability fix): **Technical Report Acknowledgments** + permanent website attribution.

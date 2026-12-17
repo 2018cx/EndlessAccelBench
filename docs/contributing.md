@@ -38,4 +38,4 @@ eab redteam my-task --require-science
 
 - `eab check` audits the 1-CPU sandbox, provenance, `worked_sample()`, OOD holdout stripping, baseline runtime, and duplicate fingerprints.
 - `eab redteam` runs **8 adversarial fault-injection probes** against `verify()`.
-- **Attribution**: Contributors with **`≥ 2` tasks promoted to Verified** are invited as **Co-Authors** on the `EndlessAccelBench v1.0` Technical Report; **`1` Verified task** (or a verified certificate/baseline vulnerability audit) earns **Technical Report Acknowledgments** and permanent website task credit.
+- **Attribution**: Every Verified task carries permanent proposer credit on the website and in `benchmark.json`. Contributors with **`≥ 2` tasks promoted to Verified** are invited as **Co-Authors** on the `EndlessAccelBench v1.0` Technical Report.

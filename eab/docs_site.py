@@ -155,6 +155,6 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
       <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.
-      Contributors with <b>2 or more tasks promoted to Verified</b> are invited as <b>Co-Authors</b> on the EndlessAccelBench v1.0 Technical Report; <b>1 Verified task</b> (or a verified certificate/baseline vulnerability audit) earns <b>Technical Report Acknowledgments</b>.</p>
+      Contributors with <b>2 or more tasks promoted to Verified</b> are invited as <b>Co-Authors</b> on the EndlessAccelBench v1.0 Technical Report.</p>
       <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

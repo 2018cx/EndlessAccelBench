@@ -16,36 +16,76 @@ HARNESS = "antigravity"
 MODEL = "gemini-4-carbon"
 REASONING_EFFORT = "high"
 MODE = "speedup"
-CASES = 4
-ROUNDS = 5
+CASES = 6
+ROUNDS = 7
 TIME_LIMIT_S = 35.0
+TIMING_GROUPS = ("layered_ring_digraph", "long_critical_cycle_chain")
 
 
-def _make_graph(seed, n, avg_deg):
+def worked_sample():
+    """Exact 3-node, 4-edge worked sample from `instruction.md` (verified automatically by `eab check`)."""
+    inp = {
+        "n": 3,
+        "src": np.array([0, 1, 2, 1], dtype=np.int64),
+        "dst": np.array([1, 2, 0, 0], dtype=np.int64),
+        "w": np.array([3, 2, 2, 2], dtype=np.int64),
+    }
+    expected_out = {
+        "num": 7,
+        "den": 3,
+        "cycle": [0, 1, 2],
+        "potentials": np.array([0, 2, 1], dtype=np.int64),
+    }
+    return inp, expected_out
+
+
+def _make_graph(seed, n, avg_deg, regime):
     rng = np.random.default_rng(seed)
-    m_rand = n * avg_deg
-    rs = rng.integers(0, n, size=m_rand, dtype=np.int64)
-    rd = rng.integers(0, n - 1, size=m_rand, dtype=np.int64)
-    rd = np.where(rd >= rs, rd + 1, rd)
-    rw = rng.integers(260, 4500, size=m_rand, dtype=np.int64)
-
     perm = rng.permutation(n)
-    hs = perm.astype(np.int64)
-    hd = np.roll(perm, -1).astype(np.int64)
-    hw = rng.integers(320, 1400, size=n, dtype=np.int64)
+    # High-diameter layered band graph: edges jump forward 1..(avg_deg+2) steps along perm (diameter ~ n / avg_deg)
+    u_parts = [perm.astype(np.int64)]
+    v_parts = [np.roll(perm, -1).astype(np.int64)]
+    w_parts = [rng.integers(290, 950, size=n, dtype=np.int64)]
 
-    c_src, c_dst, c_w = [], [], []
-    for clen, base_w in ((13, 242), (19, 241), (23, 241)):
-        cyc = rng.choice(n, size=clen, replace=False)
-        c_src.append(cyc.astype(np.int64))
-        c_dst.append(np.roll(cyc, -1).astype(np.int64))
-        c_w.append(base_w + rng.integers(0, 4, size=clen, dtype=np.int64))
+    max_jump = max(6, avg_deg * 2)
+    m_band = n * (avg_deg - 1)
+    pos_u = rng.integers(0, n, size=m_band, dtype=np.int64)
+    jumps = rng.integers(1, max_jump + 1, size=m_band, dtype=np.int64)
+    # Mix 5% backward local arcs to create rich intersecting local cycles without collapsing global diameter
+    back_mask = rng.random(m_band) < 0.08
+    jumps = np.where(back_mask, -rng.integers(1, 6, size=m_band, dtype=np.int64), jumps)
+    pos_v = (pos_u + jumps) % n
+    u_parts.append(perm[pos_u].astype(np.int64))
+    v_parts.append(perm[pos_v].astype(np.int64))
+    w_parts.append(rng.integers(265, 3800, size=m_band, dtype=np.int64))
 
-    src_all = np.concatenate([rs, hs, *c_src])
-    dst_all = np.concatenate([rd, hd, *c_dst])
-    w_raw = np.concatenate([rw, hw, *c_w])
+    if regime == "long_critical_cycle_chain":
+        # Cascade of progressively slightly-better long cycles so single-hop Bellman-Ford must propagate across large diameter
+        n_layers = max(40, n // 45)
+        stride = max(1, n // n_layers)
+        for idx_c, (clen, extra) in enumerate(((29, 11), (43, 9), (61, 7), (83, 3))):
+            if clen < n:
+                offsets = (np.arange(clen) * max(1, n // clen) + idx_c * 7) % n
+                cyc = perm[offsets].astype(np.int64)
+                u_parts.append(cyc)
+                v_parts.append(np.roll(cyc, -1))
+                cw = np.full(clen, 241, dtype=np.int64)
+                cw[: min(extra, clen)] += 1
+                w_parts.append(cw)
+        _ = stride
+    else:
+        for idx_c, (clen, base_w) in enumerate(((19, 243), (31, 242), (47, 241))):
+            if clen < n:
+                offsets = (np.arange(clen) * max(1, n // clen) + idx_c * 11) % n
+                cyc = perm[offsets].astype(np.int64)
+                u_parts.append(cyc)
+                v_parts.append(np.roll(cyc, -1))
+                w_parts.append(base_w + rng.integers(0, 3, size=clen, dtype=np.int64))
 
-    # Deduplicate directed (u, v) keeping minimum edge weight, then disguise with large potential shifts
+    src_all = np.concatenate(u_parts)
+    dst_all = np.concatenate(v_parts)
+    w_raw = np.concatenate(w_parts)
+
     keys = src_all * n + dst_all
     order = np.argsort(w_raw, kind="mergesort")
     keys_sorted = keys[order]
@@ -55,25 +95,31 @@ def _make_graph(seed, n, avg_deg):
     dst = dst_all[keep]
     w_base = w_raw[keep]
 
-    pot = rng.integers(-12000, 12000, size=n, dtype=np.int64)
+    # Smooth + random node-potential disguise hides true edge slacks from greedy 1-step min-edge selection
+    rank_of = np.empty(n, dtype=np.int64)
+    rank_of[perm] = np.arange(n, dtype=np.int64)
+    pot = (22000.0 * np.sin(2.0 * np.pi * rank_of / n)).astype(np.int64) + rng.integers(-18000, 18000, size=n, dtype=np.int64)
     w_shifted = w_base + pot[dst] - pot[src]
     shift = int(-np.min(w_shifted) + 100)
     return {
-        "n": n,
+        "n": int(n),
         "src": np.ascontiguousarray(src, dtype=np.int64),
         "dst": np.ascontiguousarray(dst, dtype=np.int64),
         "w": np.ascontiguousarray(w_shifted + shift, dtype=np.int64),
     }
 
 
-def generate(seed):
-    n = 480 if int(seed) % 2 == 0 else 520
-    return _make_graph(seed, n=n, avg_deg=12)
+def generate_group(seed, group, case_idx):
+    scale = min(max(int(case_idx), 0), 2)
+    specs = ((1200, 12), (2200, 13), (3400, 14))
+    n, deg = specs[scale]
+    return _make_graph(seed + scale * 73, n=n, avg_deg=deg, regime=group)
 
 
 
 
 def verify(inp, out, ref_out):
+    _ = ref_out
     if not isinstance(out, dict):
         return False
     num = out.get("num")
@@ -122,7 +168,10 @@ def verify(inp, out, ref_out):
     if P * k != Q * cyc_sum:
         return False
 
-    # Use Python object/arbitrary-precision ints if Q is large so dual check cannot overflow int64
+    pi64 = np.asarray(pi, dtype=np.int64)
+    if Q <= (1 << 20) and int(np.max(np.abs(pi64))) <= (1 << 52) and int(np.max(np.abs(w))) <= (1 << 35):
+        return bool(np.all(Q * w + pi64[src] - pi64[dst] >= P))
+
     pi_list = [int(x) for x in pi.tolist()]
     for u, v, wt in zip(src.tolist(), dst.tolist(), w.tolist()):
         if Q * wt + pi_list[u] - pi_list[v] < P:

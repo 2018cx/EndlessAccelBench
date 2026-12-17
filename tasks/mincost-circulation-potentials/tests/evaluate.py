@@ -182,8 +182,11 @@ def main() -> int:
             s_ms = round(statistics.median(sol_ms_l), 3)
             eff_r = round(eff, 4)
             pooled_r = round(pooled, 4)
+            ts_unit = round(max(0.0, 1.0 - 1.0 / eff), 4) if eff >= 1.05 else 0.0
             reward_json: Dict[str, Any] = {
-                "reward": eff_r,
+                "reward": ts_unit,
+                "time_saved_pct": round(100.0 * ts_unit, 2),
+                "solved_at_2x": 1 if eff >= 2.0 else 0,
                 "effective_speedup": eff_r,
                 "pooled_speedup": pooled_r,
                 "certificate_passed": 1,
@@ -192,11 +195,11 @@ def main() -> int:
             }
             for g, val in g_meds.items():
                 reward_json[f"group_{re.sub(r'[^a-z0-9_]', '_', g)}_speedup"] = round(val, 4)
-            _write_rewards(args.out_dir, eff_r, reward_json, {"ok": True, "task_id": pid, **reward_json})
-            print(f"[PASS] {pid}: effective_speedup={eff_r:.3f}x (pooled={pooled_r:.3f}x; {b_ms:.2f} ms -> {s_ms:.2f} ms)")
+            _write_rewards(args.out_dir, ts_unit, reward_json, {"ok": True, "task_id": pid, **reward_json})
+            print(f"[PASS] {pid}: time_saved={100.0 * ts_unit:.1f}% | effective_speedup={eff_r:.3f}x (pooled={pooled_r:.3f}x; {b_ms:.2f} ms -> {s_ms:.2f} ms)")
             return 0
     except Exception as exc:  # noqa: BLE001
-        fail_p = {"reward": 0.0, "effective_speedup": 0.0, "pooled_speedup": 0.0, "certificate_passed": 0}
+        fail_p = {"reward": 0.0, "time_saved_pct": 0.0, "solved_at_2x": 0, "effective_speedup": 0.0, "pooled_speedup": 0.0, "certificate_passed": 0}
         _write_rewards(args.out_dir, 0.0, fail_p, {"ok": False, "task_id": pid, "error": f"{type(exc).__name__}: {exc}"})
         print(f"[FAIL] {pid}: {type(exc).__name__}: {exc}")
         return 0

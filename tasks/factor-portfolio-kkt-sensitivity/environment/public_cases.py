@@ -16,38 +16,74 @@ HARNESS = "antigravity"
 MODEL = "gemini-4-carbon"
 REASONING_EFFORT = "high"
 MODE = "speedup"
-CASES = 4
-ROUNDS = 5
+CASES = 6
+ROUNDS = 7
 TIME_LIMIT_S = 35.0
+TIMING_GROUPS = ("balanced_factor_risk", "concentrated_beta_turnover")
 
 
-def _make_qp(seed, n, k, m_eq, p_shocks):
+def worked_sample():
+    """Exact 3-asset, 1-factor worked sample from `instruction.md` (verified automatically by `eab check`)."""
+    inp = {
+        "d": np.array([1.0, 1.0, 1.0], dtype=np.float64),
+        "F": np.array([[0.0], [1.0], [-1.0]], dtype=np.float64),
+        "c": np.array([-1.0, 0.5, 0.5], dtype=np.float64),
+        "A": np.array([[1.0, 1.0, 1.0]], dtype=np.float64),
+        "b": np.array([1.0], dtype=np.float64),
+        "u": np.array([1.0, 1.0, 1.0], dtype=np.float64),
+        "dC": np.array([[1.0], [1.0], [-1.0]], dtype=np.float64),
+    }
+    expected_out = {
+        "x": np.array([0.0, 0.5, 0.5], dtype=np.float64),
+        "nu": np.array([0.0], dtype=np.float64),
+        "mu_lo": np.array([1.0, 0.0, 0.0], dtype=np.float64),
+        "mu_hi": np.array([0.0, 0.0, 0.0], dtype=np.float64),
+        "J": np.array([[0.0], [1.0 / 3.0], [-1.0 / 3.0]], dtype=np.float64),
+        "dnu": np.array([[0.0]], dtype=np.float64),
+    }
+    return inp, expected_out
+
+
+def _make_qp(seed, n, k, m_eq, p_shocks, regime):
     rng = np.random.default_rng(seed)
-    d = rng.uniform(0.25, 2.2, size=n)
-    f_scales = np.geomspace(1.45, 0.22, k)
-    F = (rng.standard_normal((n, k)) * f_scales[None, :]) / np.sqrt(k / 12.0)
+    if regime == "concentrated_beta_turnover":
+        # Strong systematic market + sector factors over small idiosyncratic risk (realistic equity risk model)
+        d = np.exp(rng.uniform(np.log(0.003), np.log(0.055), size=n))
+        f_scales = np.geomspace(3.4, 0.18, k)
+        F = (rng.standard_normal((n, k)) * f_scales[None, :]) / np.sqrt(k / 8.0)
+        F[:, 0] = rng.uniform(0.65, 1.55, size=n) * 1.4
+        u = rng.uniform(1.8 / n, 3.8 / n, size=n)
+        lo_frac, hi_frac = 0.34, 0.28
+        dual_lo_min = 0.08
+    else:
+        d = np.exp(rng.uniform(np.log(0.02), np.log(0.35), size=n))
+        f_scales = np.geomspace(2.2, 0.20, k)
+        F = (rng.standard_normal((n, k)) * f_scales[None, :]) / np.sqrt(k / 10.0)
+        u = rng.uniform(2.2 / n, 5.0 / n, size=n)
+        lo_frac, hi_frac = 0.26, 0.22
+        dual_lo_min = 0.15
+
     A = np.zeros((m_eq, n), dtype=np.float64)
     A[0] = 1.0
     for r in range(1, m_eq):
         A[r] = rng.standard_normal(n) * 0.55
-    u = rng.uniform(2.4 / n, 5.6 / n, size=n)
 
     # Planted strictly-complementary primal-dual KKT equilibrium guarantees smooth unique sensitivity
     perm = rng.permutation(n)
-    n_lo = n // 4
-    n_hi = n // 5
+    n_lo = int(n * lo_frac)
+    n_hi = int(n * hi_frac)
     lo_idx = perm[:n_lo]
     hi_idx = perm[n_lo : n_lo + n_hi]
     fr_idx = perm[n_lo + n_hi :]
 
     x_star = np.zeros(n, dtype=np.float64)
     x_star[hi_idx] = u[hi_idx]
-    x_star[fr_idx] = u[fr_idx] * rng.uniform(0.15, 0.85, size=len(fr_idx))
+    x_star[fr_idx] = u[fr_idx] * rng.uniform(0.12, 0.88, size=len(fr_idx))
 
     mu_lo_star = np.zeros(n, dtype=np.float64)
     mu_hi_star = np.zeros(n, dtype=np.float64)
-    mu_lo_star[lo_idx] = rng.uniform(0.25, 1.35, size=n_lo)
-    mu_hi_star[hi_idx] = rng.uniform(0.25, 1.35, size=n_hi)
+    mu_lo_star[lo_idx] = rng.uniform(dual_lo_min, 1.25, size=n_lo)
+    mu_hi_star[hi_idx] = rng.uniform(dual_lo_min, 1.25, size=n_hi)
     nu_star = rng.standard_normal(m_eq) * 0.65
 
     b = A @ x_star
@@ -57,14 +93,21 @@ def _make_qp(seed, n, k, m_eq, p_shocks):
     return {"d": d, "F": F, "c": c, "A": A, "b": b, "u": u, "dC": dC}
 
 
-def generate(seed):
-    n = 2400 if int(seed) % 2 == 0 else 2640
-    return _make_qp(seed, n=n, k=44, m_eq=7, p_shocks=14)
+def generate_group(seed, group, case_idx):
+    scale = min(max(int(case_idx), 0), 2)
+    specs = (
+        (2000, 36, 7, 14),
+        (3400, 48, 9, 18),
+        (5200, 60, 11, 22),
+    )
+    n, k, m_eq, p_shocks = specs[scale]
+    return _make_qp(seed + scale * 89, n=n, k=k, m_eq=m_eq, p_shocks=p_shocks, regime=group)
 
 
 
 
 def verify(inp, out, ref_out):
+    _ = ref_out
     req_keys = {"x", "nu", "mu_lo", "mu_hi", "J", "dnu"}
     if not isinstance(out, dict) or set(out.keys()) != req_keys:
         return False

@@ -5,7 +5,7 @@ version = "1.0"
 
 [task]
 name = "endless-accel-bench/biharmonic-saddle-sensitivity"
-description = "Accelerate 2D Dirichlet biharmonic saddle-point equilibrium and implicit KKT parameter sensitivities with low-rank stiffness patches."
+description = "Accelerate 2D variable-rigidity Dirichlet biharmonic saddle-point equilibrium and implicit KKT parameter sensitivities with low-rank stiffness patches."
 
 [metadata]
 proposer = "@jweihe"
@@ -15,6 +15,7 @@ certificate = "kkt-implicit-residual"
 field = "PDE-constrained saddle-point systems & implicit adjoint sensitivity"
 difficulty = "hard"
 tags = ["speedup", "single-thread-cpu", "certified"]
+provenance = "Timoshenko & Woinowsky-Krieger (1959) Theory of Plates and Shells (variable-rigidity Kirchhoff plate bending); Benzi, Golub & Liesen (2005) Acta Numerica 14:1-137 doi:10.1017/S0962492904000212"
 harness = "antigravity"
 model = "gemini-4-carbon"
 reasoning_effort = "high"

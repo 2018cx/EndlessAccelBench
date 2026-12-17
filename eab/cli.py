@@ -343,7 +343,10 @@ def cmd_scores(args: argparse.Namespace) -> int:
         f"Suite: {snap.get('suite_version', 'v0.1')}  |  Active Harbor tasks: {snap['counts']['active']}  |  "
         f"Retired (saturated): {snap['counts']['retired']}  |  Tracks seeded: {snap['counts']['tracks_covered']}/{snap['counts']['tracks_total']}"
     )
-    print("Primary metric: Geomean Speedup (x) over 1.00x baseline  |  Companion: Log Progress (%) toward S* (<=1.00x = 0%)\n")
+    print(
+        "Primary metric: Time Saved (%) = mean(1 - 1/S) over 1.00x gatekeeper baseline (<1.05x or invalid = 0%)  |  "
+        "Solved>=2x: binary pass rate  |  Geomean (x)\n"
+    )
 
     blind_m = boards.get("blind_models") or []
     blind_h = boards.get("blind_harnesses") or []
@@ -353,24 +356,27 @@ def cmd_scores(args: argparse.Namespace) -> int:
         for idx, r in enumerate(blind_m, start=1):
             label = r.get("model_tier") or r["model"]
             print(
-                f"  {idx:2d}. {label:32s}  geomean={r['geomean_speedup']:6.2f}x  "
-                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
-                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+                f"  {idx:2d}. {label:32s}  saved={r['time_saved_pct']:5.1f}%  "
+                f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']} ({r['solved_at_2x_pct']:5.1f}%)  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"records={r['limits_held']}  valid={r['tasks_valid']}/{r['tasks_total']}"
             )
         print("\nControlled Blind Evaluation — Agent Harnesses Leaderboard")
         for idx, r in enumerate(blind_h, start=1):
             cfgs = ", ".join(r.get("configurations") or ())
             suffix = f"  [{cfgs}]" if cfgs else ""
             print(
-                f"  {idx:2d}. {r['harness']:24s}  geomean={r['geomean_speedup']:6.2f}x  "
-                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
-                f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
+                f"  {idx:2d}. {r['harness']:24s}  saved={r['time_saved_pct']:5.1f}%  "
+                f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']} ({r['solved_at_2x_pct']:5.1f}%)  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+                f"records={r['limits_held']}{suffix}"
             )
         print("\nControlled Blind Evaluation — Model x Harness Pairs")
         for idx, r in enumerate(blind_p, start=1):
             print(
-                f"  {idx:2d}. {r['pair']:44s}  geomean={r['geomean_speedup']:6.2f}x  "
-                f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
+                f"  {idx:2d}. {r['pair']:44s}  saved={r['time_saved_pct']:5.1f}%  "
+                f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']}  "
+                f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  records={r['limits_held']}"
             )
         print("")
 
@@ -378,9 +384,10 @@ def cmd_scores(args: argparse.Namespace) -> int:
     for idx, r in enumerate(boards["models"], start=1):
         label = r.get("model_tier") or r["model"]
         print(
-            f"  {idx:2d}. {label:32s}  geomean={r['geomean_speedup']:6.2f}x  "
-            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
-            f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}"
+            f"  {idx:2d}. {label:32s}  saved={r['time_saved_pct']:5.1f}%  "
+            f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']} ({r['solved_at_2x_pct']:5.1f}%)  "
+            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+            f"records={r['limits_held']}  valid={r['tasks_valid']}/{r['tasks_total']}"
         )
 
     print("\nAgent Harnesses Leaderboard")
@@ -388,16 +395,18 @@ def cmd_scores(args: argparse.Namespace) -> int:
         cfgs = ", ".join(r.get("configurations") or ())
         suffix = f"  [{cfgs}]" if cfgs else ""
         print(
-            f"  {idx:2d}. {r['harness']:24s}  geomean={r['geomean_speedup']:6.2f}x  "
-            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  "
-            f"limits_held={r['limits_held']}  tasks={r['tasks_accelerated']}/{r['tasks_total']}{suffix}"
+            f"  {idx:2d}. {r['harness']:24s}  saved={r['time_saved_pct']:5.1f}%  "
+            f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']} ({r['solved_at_2x_pct']:5.1f}%)  "
+            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  "
+            f"records={r['limits_held']}{suffix}"
         )
 
     print("\nModel x Harness Pairs (by reasoning effort)")
     for idx, r in enumerate(boards["pairs"], start=1):
         print(
-            f"  {idx:2d}. {r['pair']:44s}  geomean={r['geomean_speedup']:6.2f}x  "
-            f"log_progress={r['limit_proximity_pct']:5.1f}%  peak={r['peak_speedup']:6.2f}x  limits_held={r['limits_held']}"
+            f"  {idx:2d}. {r['pair']:44s}  saved={r['time_saved_pct']:5.1f}%  "
+            f"solved@2x={r['solved_at_2x']:2d}/{r['tasks_total']}  "
+            f"geomean={r['geomean_speedup']:6.2f}x  peak={r['peak_speedup']:6.2f}x  records={r['limits_held']}"
         )
 
     print("\nContributors (Task Proposers)")

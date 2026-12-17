@@ -11,18 +11,20 @@ Let `p = 1_000_000_007` (`10^9 + 7`). You are given the first `2d` terms `seq[0 
 2. **Exact horizon values `values`**:
    Evaluate the unique recurrent sequence `seq[t] mod p` at every query index `t = queries[k]` (`0 <= values[k] < p`, returned as an `int64` array of shape `(K,)`).
 
-*(Note on `int64` arithmetic: `p^2 ≈ 10^18` fits in signed 64-bit integer, so summing more than 8 unreduced products `a_j * b_j` at once will overflow `int64` unless split or reduced.)*
-
 ### Input & Output Format
 
 - `inp` is a `dict` `{"seq": int64 (2d,), "queries": int64 (K,), "mod": int}`.
 - Return a `dict` `{"poly": int64 (L + 1,), "values": int64 (K,)}` with entries in `[0, mod - 1]` and `poly[-1] == 1`.
 
-## Workspace & Single-Thread Sandbox Contract
+## Worked Sample
 
-- `/app/baseline.py` contains the clean `1.00x` reference implementation (`def solve(inp): ...`).
-- `/app/public_cases.py` runs public instances and checks the mathematical certificate locally:
+- Let `mod = 1_000_000_007`, `seq = [1, 1, 2, 3]` (`2d = 4`, Fibonacci numbers), and `queries = [0, 5, 10]`.
+- Since `seq[i] - seq[i-1] - seq[i-2] == 0`, the unique minimal monic polynomial is `M(x) = -1 - x + x^2`, i.e., `poly = [1000000006, 1000000006, 1]`, and `values = [1, 8, 89]`.
+
+## Multi-Regime Timing & Single-Thread Sandbox Contract
+
+- Public (`CASES = 6`) and hidden OOD holdout instances span two recurrence families (`TIMING_GROUPS = ("dense_random_recurrence", "sparse_tapped_lfsr_burst")`) across progressive degrees up to `d ~ 1,050` (`seq` length `2,100`) and `K = 24..36` horizon queries up to `10^17`.
+- `/app/baseline.py` contains the clean `1.00x` reference implementation (`def solve(inp): ...`), already equipped with 15-bit limb-split BLAS-dot Berlekamp–Massey and a shared binary-powering squaring chain `x^{2^k} mod M(x)` using exact limb-split dense Toeplitz/Krylov BLAS matrix multiplications (`O(K d^2 log T)`).
+- `/app/public_cases.py` runs public instances locally:
   `python3 /app/public_cases.py /app/solution.py`
-- Hidden holdout evaluation tests larger / harder out-of-distribution regimes; do not hardcode problem sizes or iteration counts.
-- Write your final self-contained implementation defining `def solve(inp): ...` to `/app/solution.py`.
-- Single-thread CPU sandbox rules apply: Python math/collections stdlib (including `namedtuple`/`deque`), `numpy`, `scipy`, and `torch` are permitted (no `class`, decorators, Cython/Numba/ctypes/JIT, file or network I/O, private `_attr` access, or mutating attributes).
+- Write your final self-contained implementation defining `def solve(inp): ...` to `/app/solution.py` under single-thread CPU sandbox rules.

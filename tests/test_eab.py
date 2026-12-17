@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, log_progress_pct
+from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, log_progress_pct, time_saved_pct
 from eab.cli import main as cli_main
 from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, lifecycle_by_problem
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
@@ -25,11 +25,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestEndlessAccelBench(unittest.TestCase):
-    def test_ten_verified_harbor_tasks_cover_all_tracks_and_balanced_certificates(self) -> None:
+    def test_twelve_verified_harbor_tasks_cover_all_tracks_and_balanced_certificates(self) -> None:
         dirs = discover_problem_dirs(REPO_ROOT)
         lifecycle = lifecycle_by_problem(REPO_ROOT)
         verified = {pid for pid, entry in lifecycle.items() if entry["status"] == "active"}
-        self.assertEqual(len(verified), 10)
+        self.assertEqual(len(verified), 12)
         self.assertLessEqual(verified, {tdir.name for tdir in dirs})
         tracks_seen = set()
         cert_counts: Counter[str] = Counter()
@@ -43,7 +43,8 @@ class TestEndlessAccelBench(unittest.TestCase):
                 tracks_seen.add(rec.track)
                 cert_counts[rec.certificate] += 1
         self.assertEqual(tracks_seen, set(DEFAULT_TRACKS))
-        self.assertEqual(dict(cert_counts), {k: 2 for k in CERTIFICATE_TYPES})
+        self.assertEqual(set(cert_counts), set(CERTIFICATE_TYPES))
+        self.assertTrue(all(cert_counts[k] >= 2 for k in CERTIFICATE_TYPES))
         self.assertEqual(audit_suite_integrity(REPO_ROOT), [])
 
     def test_tbs_gates_reject_bad_harbor_configs_unsynced_files_and_missing_holdout(self) -> None:
@@ -86,7 +87,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertTrue(any("out of sync" in x for x in issues3))
 
             # 3. Missing `generate_holdout` is rejected; tampering with `tests/evaluate.py` is rejected
-            no_hold = orig_task.replace("def generate_holdout(", "def helper_unused(")
+            no_hold = orig_task.replace("def generate_holdout_group(", "def helper_unused(").replace("def generate_holdout(", "def helper_unused(")
             (tdir / "tests" / "task.py").write_text(no_hold, encoding="utf-8")
             (tdir / "tests" / "evaluate.py").write_text("# tampered\n", encoding="utf-8")
             issues4 = audit_tbs_quality_gates(tdir, toml_data)
@@ -124,26 +125,28 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["suite_version"], "v0.4")
-            self.assertEqual(snap["counts"]["active"], 10)
+            self.assertEqual(snap["suite_version"], "v0.5")
+            self.assertEqual(snap["counts"]["active"], 12)
             self.assertEqual(snap["counts"]["tracks_covered"], 6)
-            self.assertEqual(snap["counts"]["retired"], 0)
+            self.assertEqual(snap["counts"]["retired"], 2)
             self.assertGreaterEqual(len(snap["leaderboards"]["models"]), 2)
             self.assertGreaterEqual(len(snap["leaderboards"]["harnesses"]), 2)
 
             # Anti-cherry-picking rule: top harness score equals its single best complete `(harness, model, effort)` pair
-            # (never a task-wise max stitched across `xhigh` and `medium` runs).
+            # (never a task-wise max stitched across multiple runs).
             top_h = snap["leaderboards"]["blind_harnesses"][0]
             top_p = snap["leaderboards"]["blind_pairs"][0]
+            self.assertEqual(top_h["time_saved_pct"], top_p["time_saved_pct"])
             self.assertEqual(top_h["geomean_speedup"], top_p["geomean_speedup"])
             self.assertEqual(len(top_h["configurations"]), 1)
 
-            # Export active release and verify oracle `solution/solution.py` is stripped
+            # Export active release and verify oracle `solution/solution.*` is stripped
             rel_dir = Path(tmp) / "release"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 10)
+            self.assertEqual(manifest["active_exported"], 12)
             for tdir in (rel_dir / "tasks").iterdir():
                 self.assertFalse((tdir / "solution" / "solution.py").exists())
+                self.assertFalse((tdir / "solution" / "solution.cpp").exists())
                 self.assertTrue((tdir / "solution" / "solve.sh").is_file())
                 self.assertTrue((tdir / "tests" / "test.sh").is_file())
 
@@ -155,17 +158,17 @@ class TestEndlessAccelBench(unittest.TestCase):
                 "action": "retire",
                 "reviewer": "@jweihe",
                 "reason": "Saturated near single-thread BLAS floor.",
-                "date": "2026-12-15T00:00:00Z",
+                "date": "2026-12-17T00:00:00Z",
             })
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
 
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 9)
-            self.assertEqual(snap2["counts"]["retired"], 1)
+            self.assertEqual(snap2["counts"]["active"], 11)
+            self.assertEqual(snap2["counts"]["retired"], 3)
             rel_dir2 = Path(tmp) / "release2"
             manifest2 = export_release(work, rel_dir2)
-            self.assertEqual(manifest2["active_exported"], 9)
-            self.assertEqual(manifest2["retired_excluded"], 1)
+            self.assertEqual(manifest2["active_exported"], 11)
+            self.assertEqual(manifest2["retired_excluded"], 3)
             self.assertFalse((rel_dir2 / "tasks" / "certified-asymmetric-uot").exists())
 
             # Build static website and verify key sections exist
@@ -223,8 +226,8 @@ class TestEndlessAccelBench(unittest.TestCase):
                             "5 admission gates", "8 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
             self.assertIn("2 or more tasks promoted to Verified", people)
-            # Open-arena solver submitted average (sqrt(52.51 * 18.365) = 31.05x) is reported cleanly without 1.00x dilution
-            self.assertIn("31.05×", people)
+            # Open-arena solver submitted average (2.04x on active Suite v0.5 task) is reported cleanly without 1.00x dilution
+            self.assertIn("2.04×", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
                 self.assertIn(f'id="panel-board-{key}"', home)
             for key in ("track", "tier", "certificate", "pool"):
@@ -234,16 +237,13 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn(snap["canary"], llms)
             self.assertIn("benchmark.json", llms)
             self.assertIn('class="winner"', home)
+            self.assertIn("Time saved", home)
+            self.assertIn("Solved &ge;2×", home)
             self.assertIn('data-tier="xhigh">xhigh</span>', home)
             self.assertIn('data-tier="high">high</span>', home)
-            self.assertIn('data-tier="standard">medium</span>', home)
-            loewner_limit = snap["task_limits"]["confluent-loewner-kernel-matvec"]
-            self.assertGreaterEqual(loewner_limit, 90.0)
-            self.assertLess(loewner_limit, 250.0)
-            self.assertIn(f"{loewner_limit:.3f}×", home)
-            pid = "decaying-causal-attention-v2"
+            pid = "multichannel-block-toeplitz-solve"
             limit = snap["task_limits"][pid]
-            self.assertGreaterEqual(limit, 52.51)
+            self.assertGreater(limit, 1.5)
             self.assertIn(f"{limit:.3f}×", home)
             att_sp = next(
                 r["effective_speedup"]
@@ -252,7 +252,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                 for r in ev["results"]
                 if r["id"] == pid
             )
-            self.assertIn(f"{att_sp:.3f}×<small>{log_progress_pct(att_sp, limit):.1f}%</small>", home)
+            self.assertIn(f"{att_sp:.3f}×<small>{time_saved_pct(att_sp, 1.05):.1f}% saved</small>", home)
             for task in snap["problems"]:
                 folder = out / task["dir"]
                 base_src = "environment/baseline.cpp" if task.get("stack") == "cpp17" else "environment/baseline.py"
@@ -427,11 +427,18 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             before = load_benchmark_snapshot(work)
+            xh_path = work / "evaluations" / "blind__codex__gpt-6.3-astra__xhigh.json"
+            med_data = json.loads(xh_path.read_text(encoding="utf-8"))
+            med_data["reasoning_effort"] = "medium"
+            for row in med_data["results"]:
+                row["effective_speedup"] = round(max(1.10, float(row["effective_speedup"]) * 0.7), 3)
             med_path = work / "evaluations" / "blind__codex__gpt-6.3-astra__medium.json"
-            low_data = json.loads(med_path.read_text(encoding="utf-8"))
+            med_path.write_text(json.dumps(med_data, indent=2) + "\n", encoding="utf-8")
+
+            low_data = json.loads(xh_path.read_text(encoding="utf-8"))
             low_data["reasoning_effort"] = "low"
             for row in low_data["results"]:
-                row["effective_speedup"] = round(max(0.95, float(row["effective_speedup"]) * 0.4), 3)
+                row["effective_speedup"] = round(max(0.95, float(row["effective_speedup"]) * 0.35), 3)
             low_path = work / "evaluations" / "blind__codex__gpt-6.3-astra__low.json"
             low_path.write_text(json.dumps(low_data, indent=2) + "\n", encoding="utf-8")
 
@@ -443,7 +450,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertEqual(snap["counts"]["blind_models_ranked"], before["counts"]["blind_models_ranked"])
             self.assertEqual(
                 snap["counts"]["blind_model_configs_ranked"],
-                before["counts"]["blind_model_configs_ranked"] + 1,
+                before["counts"]["blind_model_configs_ranked"] + 2,
             )
             self.assertEqual(audit_suite_integrity(work), [])
 
@@ -472,7 +479,13 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertTrue(any("suite_version" in x for x in integrity_issues))
             self.assertTrue(any("host architectures" in x for x in integrity_issues))
 
-    def test_log_progress_zero_floor_and_ood_holdout_stripping(self) -> None:
+    def test_time_saved_log_progress_zero_floor_and_ood_holdout_stripping(self) -> None:
+        self.assertEqual(time_saved_pct(0.0), 0.0)
+        self.assertEqual(time_saved_pct(1.049), 0.0)
+        self.assertAlmostEqual(time_saved_pct(2.0), 50.0, places=3)
+        self.assertAlmostEqual(time_saved_pct(4.0), 75.0, places=3)
+        self.assertAlmostEqual(time_saved_pct(5.0), 80.0, places=3)
+        self.assertAlmostEqual(time_saved_pct(10.0), 90.0, places=3)
         self.assertEqual(log_progress_pct(0.0, 10.0), 0.0)
         self.assertEqual(log_progress_pct(0.899, 8.041), 0.0)
         self.assertEqual(log_progress_pct(1.0, 2.0), 0.0)

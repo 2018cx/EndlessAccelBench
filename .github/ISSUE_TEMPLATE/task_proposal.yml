@@ -54,7 +54,7 @@ body:
   - type: textarea
     id: baseline
     attributes:
-      label: 3. Strong 1.00x Baseline & Deep Algorithmic Headroom
-      description: Explain why routine vectorization / standard library calls (and deepseek-v4.1-flash) cannot easily accelerate your 1.00x baseline, and what deeper mathematical/algorithmic reformulation unlocks 3x-50x+ speedup.
+      label: 3. Gatekeeper-Tightened 1.00x Baseline & Deep Algorithmic Headroom
+      description: Note which accessible low-cost gatekeeper model (e.g., deepseek-v4.1-flash, gemini-3.5-flash-lite, lightweight Qwen, or fast-tier model) you checked your 1.00x baseline against (<= 1.15x), and what deeper mathematical/algorithmic reformulation unlocks 2x-15x+ frontier speedup.
     validations:
       required: true

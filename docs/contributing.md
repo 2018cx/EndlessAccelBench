@@ -10,14 +10,16 @@ All model and agent-harness evaluations (including `S*` records) are run central
 - **Two single-CPU stacks (zero cross-language or compiler-flag arbitrage)**:
   - **Vectorized Python (`stack = "python"`)**: `environment/baseline.py` is already clean vectorized `NumPy / SciPy`; no Cython, Numba, or C extensions.
   - **Locked `-O3` C++17 (`stack = "cpp17"`)**: For discrete graph and combinatorial problems, `environment/baseline.cpp` is already `-O3` C++17, compiled by the verifier with locked `-O3 -std=c++17 -fno-fast-math` (no OpenMP, threads, or custom build flags).
-- **`deepseek-v4.1-flash` baseline gatekeeper**: Maintainers run `deepseek-v4.1-flash` blind on candidate tasks. Routine vectorization or one-line library speedups found by `deepseek-v4.1-flash` must be folded into the `1.00×` baseline before promotion to **Verified**.
+- **Two-Stage Gatekeeper Baseline Absorption (`baseline >= Gatekeeper`)**:
+  - **Stage 1 (Proposer local self-check — flexible accessible pool)**: Before opening a PR, run **any widely accessible low-cost coding model** (e.g., `deepseek-v4.1-flash`, `gemini-3.5-flash-lite`, lightweight open-weights `Qwen` / `DeepSeek`, or any entry-level fast tier) blind against your task. Your submitted `1.00×` baseline must be at least as fast as that gatekeeper (`<= 1.15×`, or simply adopt its faster clean code as your baseline).
+  - **Stage 2 (Official Staging Gatekeeper Absorption)**: Before promoting a task from **Staging** to **Verified**, maintainers run the canonical blind gatekeeper (`deepseek-v4.1-flash`). If the gatekeeper finds routine engineering or library optimizations (`> 1.15×`), those optimizations are **absorbed directly into the official `1.00×` baseline** rather than discarding a good scientific problem — guaranteeing that every Verified task starts at `~0%` Time Saved for cheap models.
 - **Out of scope**: Multi-GPU training/serving pipelines (`vLLM`, `DeepSpeed`) and GPU kernels (`CUDA`, `Triton`).
 
 ## 2. Progressive-scale design & 3 files to write
 
 Open a **Task Proposal Issue** first (serial review: **1 task per PR**). Running `eab new` scaffolds the Harbor container; you complete:
 
-1. **Clean `1.00×` baseline (`environment/baseline.py` or `environment/baseline.cpp`)**
+1. **Gatekeeper-tightened `1.00×` baseline (`environment/baseline.py` or `environment/baseline.cpp`)**
    - Idiomatic single-thread baseline (`15 ms – 10 s` batch runtime) free of trivial loops or surface slack.
 2. **Progressive-scale generator, verified worked sample & math certificate (`tests/task.py`)**
    - **Auto-verified worked sample**: Define `def worked_sample():` returning `(sample_inp, sample_expected_out)` matching the small concrete example in `instruction.md`; `eab check` automatically runs `verify()` on it so hand-worked examples never drift or miscalculate.
@@ -34,6 +36,6 @@ eab check my-task --require-science
 eab redteam my-task --require-science
 ```
 
-- `eab check` audits the 1-CPU sandbox, provenance, OOD holdout stripping, baseline runtime, and duplicate fingerprints.
+- `eab check` audits the 1-CPU sandbox, provenance, `worked_sample()`, OOD holdout stripping, baseline runtime, and duplicate fingerprints.
 - `eab redteam` runs **8 adversarial fault-injection probes** against `verify()`.
 - **Attribution**: Contributors with **`≥ 2` tasks promoted to Verified** are invited as **Co-Authors** on the `EndlessAccelBench v1.0` Technical Report; **`1` Verified task** (or a verified certificate/baseline vulnerability audit) earns **Technical Report Acknowledgments** and permanent website task credit.

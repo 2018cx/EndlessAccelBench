@@ -13,48 +13,48 @@
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (Fenchel-Rockafellar primal-dual KL gap <= 1e-11*scale + OOD rectangular scaling).",
-      "date": "2026-12-15T00:00:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened to Type-II Anderson-accelerated stabilized Sinkhorn baseline across 1200x1200 multi-regime distributions; passed worked_sample(), 8/8 certificate probes, and DeepSeek-V4.1-Flash gatekeeper (0.52x).",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "biharmonic-saddle-sensitivity",
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (rebalanced multi-patch 2D biharmonic saddle-point KKT + implicit Jacobian residual <= 1e-10).",
-      "date": "2026-12-15T03:30:00Z"
+      "note": "Verified Harbor task (Suite v0.5): upgraded to spatially varying flexural rigidity A = L diag(kappa) L + beta L + diag(alpha) with splu Woodbury/Schur zero-extra-solve sensitivity baseline; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper.",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "minimum-cycle-mean-potentials",
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (exact integer directed cycle + complementary-slackness node potentials).",
-      "date": "2026-12-15T00:00:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened to minimum-policy pointer-doubling seed + CSR np.minimum.reduceat Bellman-Ford cycle-update baseline across N<=5200 layered digraphs; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.84x).",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "irregular-weighted-trend-filtering",
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (multi-channel Jacobi-preconditioned FISTA baseline + Fenchel-Rockafellar box-dual gap <= 1e-9*scale).",
-      "date": "2026-12-15T03:30:00Z"
+      "note": "Verified Harbor task (Suite v0.5): upgraded baseline to Kim et al. (2009) second-order pentadiagonal solveh_banded primal-dual IPM across T<=2100, C<=42; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.14x).",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "prime-field-recurrence-forecast",
       "action": "verify",
       "tier": "tier-3",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (minimal monic prime-field recurrence annihilator + O(10^17) multi-horizon shift operator invariant).",
-      "date": "2026-12-15T00:00:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened baseline to 15-bit limb-split BLAS-dot Berlekamp-Massey + shared squaring chain Krylov BLAS across deg<=1020, K<=36; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (1.00x).",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "multiscale-matern-gp-loglik",
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (O(N) 106-bit double-double state-space Kalman baseline + 56-digit Decimal oracle at 2e-11 relative error).",
-      "date": "2026-12-15T03:30:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened baseline to pure float64 Observation-Aligned Square-Root QR Kalman Filter across N<=6200 (certified against 106-bit double-double + 56-digit Decimal oracle); passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (1.00x).",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "confluent-loewner-kernel-matvec",
@@ -69,16 +69,64 @@
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (matrix-free O(N K) diagonally scaled CG IPM baseline + primal-dual KKT & implicit shock Jacobian <= 1e-10).",
-      "date": "2026-12-15T03:30:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened baseline to Mehrotra Predictor-Corrector IPM with exact KxK Woodbury Cholesky + iterative refinement across strongly coupled factor regimes; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper.",
+      "date": "2026-12-17T02:30:00Z"
     },
     {
       "id": "capacitated-hub-assignment-potentials",
       "action": "verify",
       "tier": "tier-2",
       "reviewer": "@jweihe",
-      "note": "Verified Harbor task (Suite v0.4): passed 8/8 adversarial certificate probes (compact (N, M) exchange-graph SSP baseline + exact integer capacity & zero-gap LP dual potentials).",
-      "date": "2026-12-15T03:30:00Z"
+      "note": "Verified Harbor task (Suite v0.5): tightened baseline with np.partition dual coordinate-ascent warm-start + incremental touched-hub row maintenance + bulk multi-source Dijkstra across N<=7200, M<=104; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.99x).",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "decaying-causal-attention-v2",
+      "action": "retire",
+      "reviewer": "@jweihe",
+      "superseded_by": "multichannel-block-toeplitz-solve",
+      "reason": "Retired in Suite v0.5: synthetic 2nd-order Taylor RoPE kernel saturated via direct symmetric quadratic feature expansion across model families; superseded by real-literature Multichannel SPD Block-Toeplitz Wiener-Hopf systems.",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "confluent-loewner-kernel-matvec",
+      "action": "retire",
+      "reviewer": "@jweihe",
+      "superseded_by": "graded-volterra-memory-resolvent",
+      "reason": "Retired in Suite v0.5: synthetic scalar Cauchy/Loewner divided-difference kernel saturated (~90x) via Chebyshev/Stieltjes separable quadrature; superseded by real-literature Graded-Mesh Damped Power-Law Volterra Memory Resolvent.",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "mincost-circulation-potentials",
+      "action": "verify",
+      "tier": "tier-3",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor C++17 task (Suite v0.5): locked -O3 -std=c++17 -fno-fast-math EdKarps/Goldberg-Tarjan capacity-scaling SSP baseline with exact int128 complementary-slackness circulation certificate; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (1.01x).",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "eit-adjoint-tomography",
+      "action": "verify",
+      "tier": "tier-3",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.5): Somersalo-Cheney-Isaacson Complete Electrode Model 2D EIT PDE-constrained Gauss-Newton-PCG baseline with exact adjoint KKT gradient certificate; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.98x).",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "multichannel-block-toeplitz-solve",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.5): Wiggins-Robinson / Kailath-Kung-Morf multichannel SPD Block-Toeplitz Wiener-Hopf linear system with smooth-FFT (2N-1) natural block-circulant preconditioned batched CG baseline; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.98x).",
+      "date": "2026-12-17T02:30:00Z"
+    },
+    {
+      "id": "graded-volterra-memory-resolvent",
+      "action": "verify",
+      "tier": "tier-3",
+      "reviewer": "@jweihe",
+      "note": "Verified Harbor task (Suite v0.5): Stynes-O'Riordan-Gracia / Jiang et al. non-uniform graded-mesh implicit damped power-law Volterra integral resolvent with Horner slab-streamed BLAS-3 block-marching baseline and 52-digit Decimal oracle; passed worked_sample(), 8/8 probes, and DeepSeek-V4.1-Flash gatekeeper (0.98x).",
+      "date": "2026-12-17T02:30:00Z"
     }
   ]
 }

@@ -104,7 +104,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     gates = [
         "Cites real literature (DOI/arXiv) or an upstream open-source library bottleneck (zero synthetic Franken-math).",
         "Runs on 1 CPU core under iso-language parity: clean vectorized NumPy/SciPy or locked -O3 C++17 (no OpenMP/Cython/Numba).",
-        "Includes an auto-verified worked_sample(), progressive hidden OOD scales (4–12 cases, largest scale dominating runtime), and passes the deepseek-v4.1-flash baseline gatekeeper.",
+        "Includes an auto-verified worked_sample(), progressive hidden OOD scales (4–12 cases, largest scale dominating runtime), and passes Two-Stage Gatekeeper Absorption (local accessible gatekeeper check + official deepseek-v4.1-flash absorption into 1.00×).",
         "Checks answers with an exact mathematical certificate — never loose np.allclose.",
         "Submits 1 task per PR after a Task Proposal Issue (all model runs are centralized blind sweeps; no external solution PRs).",
     ]
@@ -130,7 +130,7 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
       <div class="duo rubric">
         <div><h3>What we look for</h3><ul>
           <li><b>Real-world provenance:</b> Grounded in a published paper (DOI/arXiv + eq.) or real scientific/algorithmic library slow path.</li>
-          <li><b>Progressive data scales &amp; strong baseline:</b> Vectorized Python or locked <code>-O3</code> C++17 baseline where <code>deepseek-v4.1-flash</code> barely moves the needle, while deeper math unlocks 3×–50×+ across larger scales.</li>
+          <li><b>Progressive data scales &amp; gatekeeper-tightened baseline:</b> Vectorized Python or locked <code>-O3</code> C++17 baseline pre-checked against an accessible fast gatekeeper (and absorbed against <code>deepseek-v4.1-flash</code> in Staging so cheap models score ~0% Time Saved), while deeper math unlocks 2×–15×+ across larger scales.</li>
           <li><b>Exact math check:</b> Duality gap, exact LP slackness, KKT/PDE residual, or algebraic invariant.</li>
         </ul></div>
         <div><h3>What we skip</h3><ul>

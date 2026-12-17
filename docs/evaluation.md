@@ -15,7 +15,7 @@ You can evaluate a full coding agent in Harbor (`1 CPU` Docker container) or tes
 
 ## 2. Evaluate an agent with Harbor
 
-Export the verified tasks (with reference solutions stripped), run your agent in Harbor, and import the rewards:
+Export the verified tasks (public `solution/solve.sh` acts as a zero-leakage certificate **Smoke Oracle**, while fast **Reference Oracles** stay archived off-repo), run your agent in Harbor, and import the rewards:
 
 ```bash
 eab export --out _export

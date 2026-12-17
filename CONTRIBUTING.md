@@ -47,7 +47,13 @@ eab redteam <task-id> --require-science
 
 ---
 
-## 4. Attribution & Technical Report Co-Authorship
+## 4. `Staging → Verified` Promotion & Technical Report Co-Authorship
 
-- Every task promoted to **Verified** carries **permanent proposer attribution** on the live leaderboard and in `benchmark.json`.
-- **`≥ 2` accepted Verified tasks**: Invitation to join the `EndlessAccelBench v1.0` Technical Report as **Co-Author**.
+- **Selective promotion from `Staging` to `Verified`**:
+  - Merging a PR places the task in **Staging** (`maintainers/lifecycle.json`), not automatically on the main leaderboard.
+  - To earn **Verified** promotion, a task must survive `deepseek-v4.1-flash` Gatekeeper Absorption and exhibit meaningful frontier headroom: tasks where `≥ 3` frontier model families immediately reach `≥ 85%` Time Saved on first blind evaluation are rejected as already saturated.
+  - **High-difficulty `0%` frontier tasks (no mandatory Oracle solver required)**: Proposers do **not** need to submit a fast Oracle implementation—real open bottlenecks from your research where you want to see whether future AI agents can discover a faster algorithm are ideal. If all current frontier models score `0%` in Staging blind calibration, the task is still welcomed into **Verified** as long as `## Baseline & Algorithmic Headroom` in `README.md` explains why genuine structural or mathematical room exists in principle (i.e., not a single irreducible `dgemm` / memory-copy call already pinned at hardware peak).
+- **Attribution & Co-Authorship**:
+  - Every task promoted to **Verified** carries **permanent proposer attribution** on the live leaderboard and in `benchmark.json`.
+  - **`≥ 3` distinct accepted Verified tasks**: Invitation to join the `EndlessAccelBench v1.0` Technical Report as **Co-Author**.
+  - **Non-isomorphic counting rule**: Multiple tasks built on the same underlying acceleration mechanism dressed in different domain shells (e.g., 3 tree-DP variants or 3 similar banded-matrix tasks) count as at most **1** task toward Co-Authorship.

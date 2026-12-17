@@ -4,7 +4,10 @@ EndlessAccelBench combines **Endless dynamic rotation** with **versioned suite s
 
 ## Staging pool & Gatekeeper Absorption
 
-A merged task without a maintainer ruling enters **Staging**. Reviewers run the eight adversarial certificate probes (`eab redteam`), verify `worked_sample()` and out-of-distribution `generate_holdout` scaling, and run the canonical blind gatekeeper (`deepseek-v4.1-flash`). Any routine vectorization or library speedup (`> 1.15×`) found by the gatekeeper is absorbed directly into the official `1.00×` baseline before promotion. Use `eab ls --staging` to inspect the queue.
+A merged task without a maintainer ruling enters **Staging**. Reviewers run the eight adversarial certificate probes (`eab redteam`), verify `worked_sample()` and out-of-distribution `generate_holdout` scaling, and run the canonical blind gatekeeper (`deepseek-v4.1-flash`) plus frontier blind calibration:
+- Any routine vectorization or library speedup (`> 1.15×`) found by the gatekeeper is absorbed directly into the official `1.00×` baseline before promotion.
+- Tasks that are **already saturated on arrival** (`≥ 3` frontier model families reaching `≥ 85%` Time Saved on first blind sweep) are not promoted to `Verified`.
+- **High-difficulty `0%` frontier tasks**: Proposers are never required to hand-implement a fast Oracle solver. If all current frontier models score `0%` in Staging blind calibration, the task remains eligible for `Verified` whenever `README.md` (`## Baseline & Algorithmic Headroom`) documents genuine mathematical or structural room beyond a bare single-call BLAS/hardware wall. Use `eab ls --staging` to inspect the queue.
 
 ## Verified benchmark (`Suite v0.5`)
 

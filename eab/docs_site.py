@@ -155,6 +155,6 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     </section>
     <section class="section"><h2>Technical Report co-authorship</h2>
       <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.
-      Contributors with <b>2 or more tasks promoted to Verified</b> are invited as <b>Co-Authors</b> on the EndlessAccelBench v1.0 Technical Report.</p>
+      Contributors with <b>3 or more distinct tasks promoted to Verified</b> are invited as <b>Co-Authors</b> on the EndlessAccelBench v1.0 Technical Report (isomorphic variants sharing the same underlying algorithmic mechanism count once; promotion from Staging to Verified requires surviving Gatekeeper Absorption without immediate multi-family saturation, and high-difficulty tasks where current frontier models still score 0% are welcomed whenever clear structural/mathematical headroom exists beyond a bare BLAS hardware wall).</p>
       <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

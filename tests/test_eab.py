@@ -225,7 +225,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             for heading in ("Task Proposers", "Limit Holders", "What makes a good task?",
                             "5 admission gates", "8 red-team probes", "Technical Report co-authorship"):
                 self.assertIn(heading, people)
-            self.assertIn("2 or more tasks promoted to Verified", people)
+            self.assertIn("3 or more distinct tasks promoted to Verified", people)
             # Open-arena solver submitted average (2.04x on active Suite v0.5 task) is reported cleanly without 1.00x dilution
             self.assertIn("2.04×", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):

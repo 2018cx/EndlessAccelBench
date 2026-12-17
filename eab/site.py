@@ -91,11 +91,11 @@ def _hero(snap: Row, peak: float) -> str:
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
     stages = [
-        ("baseline", "Gatekeeper 1.00×", "Beats cheap models"),
-        ("certificate", "Math check", "Blocks approximations"),
-        ("staging", "Staging", "8 red-team probes"),
-        ("verified", "Verified", "0–100% Time Saved"),
-        ("retired", "Endless rotation", "Retire when saturated"),
+        ("baseline", "Gatekeeper 1.00×", "Routine tweaks → 0%"),
+        ("certificate", "8-probe certificate", "Exact math · OOD + canary"),
+        ("staging", "Staging & Oracles", "Empirical / Theoretical Oracle"),
+        ("verified", "0–100% Time Saved", "1 − 1/S & Solved ≥2×"),
+        ("retired", "Endless rotation", "Retire ≥85% × 3 families"),
     ]
     flow = "".join(
         f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
@@ -108,19 +108,26 @@ def _hero(snap: Row, peak: float) -> str:
         ("local", "Local CLI", command('pip install -e ".[science]"\neab scores')),
     ])
     suite = snap.get("suite_version", "v" + str(snap["version"]))
+    top_blind = boards["blind_models"][0] if boards.get("blind_models") else None
+    top_saved = float(top_blind["time_saved_pct"]) if top_blind else 0.0
+    top_lbl = (
+        f'{top_blind["model"]} · {top_saved:.1f}% saved ({top_blind["solved_at_2x"]}/{top_blind["tasks_total"]} ≥2×)'
+        if top_blind
+        else ""
+    )
     return f"""
     <div class="hero">
       <div>
-        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Pure Algorithm <span>/</span> Suite {escape(suite)}</p>
+        <p class="kicker">Halley-Lab <span>/</span> 1 CPU · Python &amp; C++17 -O3 <span>/</span> Suite {escape(suite)}</p>
         <h1>Endless<em>Accel</em>Bench</h1>
         <p class="subtitle">How fast can an AI agent make an algorithm — without breaking the math?</p>
-        <p class="intro">Each task comes from real scientific literature or open-source libraries with a gatekeeper-tightened 1.00× single-CPU baseline (vectorized NumPy/SciPy or locked <code>-O3</code> C++17).
-        Routine optimizations are already absorbed into 1.00× (0% score) — agents are scored by <b>Time Saved (%)</b> (<code>1 − 1/S</code> in 0–100%) and <b>Solved ≥2×</b> under an exact mathematical certificate.</p>
+        <p class="intro">Each task comes from real scientific literature or open-source libraries with a gatekeeper-tightened 1.00× single-CPU baseline (vectorized NumPy/SciPy or locked <code>-O3</code> C++17) and an <b>Empirical</b> or <b>Theoretical Oracle</b>.
+        Routine optimizations score 0% — agents are ranked by stationary <b>Time Saved (%)</b> (<code>1 − 1/S</code> in 0–100%) and <b>Solved ≥2×</b> under an 8-probe mathematical certificate.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
       </div>
-      <div>{orbit(peak)}<div class="terminal">{quick}</div></div>
+      <div>{orbit(peak, top_saved, top_lbl)}<div class="terminal">{quick}</div></div>
     </div>
     <a class="flow" href="docs/#lifecycle" title="How tasks enter, rank agents, and retire when saturated"><ol>{flow}</ol></a>"""
 
@@ -440,7 +447,11 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     retirement = ""
     if pool == "retired":
         retirement = f'<p class="note">Retired / Saturated Archive · {escape(task["retired_reason"])}</p>'
+    prov_html = ""
+    if task.get("provenance"):
+        prov_html = f'<p class="fine"><b>Provenance:</b> {escape(task["provenance"])}</p>'
     sol_name = "solution.cpp" if stack == "cpp17" else "solution.py"
+    lim_saved = time_saved_pct(limit)
     search = " ".join(str(task.get(k, "")) for k in (
         "title", "id", "description", "proposer", "track_label", "track", "field", "certificate", "certificate_label", "stack", "provenance"
     ))
@@ -449,9 +460,9 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     <summary>
       <span><span class="tags">{badges}</span><strong>{escape(task["title"])}</strong>
       <span class="meta">{pid} · {escape(task["proposer"])}</span></span>
-      <span class="metric"><b>{limit:.3f}×</b><small>Best-known limit</small></span>{icon("plus")}
+      <span class="metric"><b>{limit:.3f}×</b><small>Record S* · {lim_saved:.0f}% saved</small></span>{icon("plus")}
     </summary>
-    <div class="content">{retirement}<p>{escape(task["description"])}</p>
+    <div class="content">{retirement}<p>{escape(task["description"])}</p>{prov_html}
     {_comparison(task, runs, limit)}
     <h3>Harbor files</h3>{tabs("file-" + pid, "Task source files", files)}
     <h3>Run this task</h3>

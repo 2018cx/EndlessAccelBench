@@ -17,10 +17,20 @@ def mix_sources(original, extras):
     return {**original, "R": 0.99 * original["R"] + weight * sum(x["R"] for x in extras)}
 
 
-def renumber(original):
-    """Keep the physical grid fixed. Move even cells first in all cell-indexed arrays."""
-    colors = np.indices((original["nx"], original["ny"])).sum(axis=0).ravel() % 2
-    order = np.argsort(colors, kind="stable")
+def checkerboard(nx, ny):
+    """List the old cell indices in their new order, even cells first."""
+    colors = np.indices((nx, ny)).sum(axis=0).ravel() % 2
+    return np.argsort(colors, kind="stable")
+
+
+def renumber(original, order=None):
+    """Keep the physical grid fixed and permute all cell-indexed arrays consistently."""
+    nx, ny = original["nx"], original["ny"]
+    order = checkerboard(nx, ny) if order is None else np.asarray(order)
+    if (order.shape != (nx * ny,) or order.dtype.kind not in "iu"
+            or not np.array_equal(np.sort(order), np.arange(nx * ny))):
+        raise ValueError("Expected a permutation of all zero-based cell indices")
+    order = order.astype(np.intp, copy=False)
     return {
         **original,
         "D": original["D"][:, order].tocsc(),

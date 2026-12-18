@@ -35,8 +35,15 @@ body:
       description: Describe a test on the original inputs, the reported challenge and a fresh variation that could still break the repair.
     validations:
       required: true
+  - type: textarea
+    id: agents
+    attributes:
+      label: Agents and tools
+      description: Name each agent, its model if known and what it contributed. Write “by hand” if you worked without an agent. Omit private logs and credentials.
+    validations:
+      required: true
   - type: input
     id: credit
     attributes:
       label: Contributor credit
-      description: We use your GitHub handle by default. Credit collaborators and name any agent that helped.
+      description: We use your GitHub handle by default. Include collaborators who want public credit.

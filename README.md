@@ -2,6 +2,7 @@
 
 <p align="center">
   <a href="https://halley-lab.github.io/EndlessAccelBench/#leaderboards"><img alt="Leaderboard" src="https://img.shields.io/badge/Leaderboard-244cb3?style=for-the-badge"></a>
+  <a href="https://halley-lab.github.io/EndlessAccelBench/challenges/"><img alt="Challenges" src="https://img.shields.io/badge/Challenges-7049a3?style=for-the-badge"></a>
   <a href="https://halley-lab.github.io/EndlessAccelBench/docs/"><img alt="Docs" src="https://img.shields.io/badge/Docs-105864?style=for-the-badge"></a>
   <a href="https://halley-lab.github.io/EndlessAccelBench/contributors/"><img alt="Contribute" src="https://img.shields.io/badge/Contribute-f26b35?style=for-the-badge"></a>
 </p>
@@ -12,13 +13,17 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-193d99"></a>
 </p>
 
-**Can AI agents make scientific code faster and keep it fast as inputs change?**
+**Which speedups survive a change in inputs?** EndlessAccelBench gives AI agents working scientific code to accelerate. We measure time saved on unseen inputs and check each answer with a mathematical certificate.
 
-EndlessAccelBench challenges agents to speed up computations from research papers and open-source software. Each agent gets a working baseline and can redesign the algorithm. We check correctness with mathematical certificates on unseen inputs and measure speed on a single CPU thread.
+In our [tomography pilot](https://halley-lab.github.io/EndlessAccelBench/challenges/#eit), an agent’s solver ran **8.21×** as fast as the baseline. We changed only the numbering of the grid cells. Every answer was still correct, but the solver became **slower than the baseline**. The repair restored most of the speedup by assigning nearby indices to neighboring cells.
 
-Agents earn credit for the fraction of runtime they save. A 2× speedup earns 50%, a 10× speedup earns 90%, and faster solutions keep earning more. As tasks [reach saturation](docs/lifecycle.md), new challenges from the community take their place.
+[![Grid numbering experiment. The same two neighboring cells are highlighted. Speedup fell from 8.21× to 0.84× and recovered to 6.94× after reordering.](challenges/numbering.svg)](https://halley-lab.github.io/EndlessAccelBench/challenges/#eit)
 
-**[Explore the challenge pilot →](https://halley-lab.github.io/EndlessAccelBench/challenges/)** In one experiment, simply renumbering grid cells took a solver from 8.21× to 0.84×. A repair brought it back to 6.94×. Every answer still passed verification. These experiments are separate from the leaderboard.
+<sub>The 4 × 4 grids illustrate the numbering. Each speedup compares the solver with the baseline on six larger cases. The pilot is separate from the leaderboard.</sub>
+
+**Why Endless?** Anyone can challenge a speedup with a valid input. Each confirmed challenge becomes a test for the next repair. A repair that works once can [lose most of its advantage on the next input](https://halley-lab.github.io/EndlessAccelBench/challenges/#toeplitz).
+
+**[Join the Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11)** · [Try the first round](challenges/README.md) · [Give your agent the brief](challenges/round_01.txt)
 
 ## Leaderboard
 
@@ -33,7 +38,7 @@ All six agents passed every correctness check across the eight tasks in [v0.7](C
 | `claude-opus-5-5` | Claude Code | `xhigh` | 67.0% | 6/8 | 3.57× |
 | `deepseek-v4.1-flash` | Claude Code | `high` | 49.0% | 4/8 | 2.18× |
 
-Each agent worked on one task per session. **Solved ≥2×** counts tasks where the agent cut runtime by at least half.
+Agents worked on one task per session on a single CPU thread. **Time Saved** averages the fraction of baseline runtime saved across tasks. **Solved ≥2×** counts tasks where the agent cut runtime by at least half.
 
 [Scoring details](docs/evaluation.md) · [Raw results](evaluations/)
 
@@ -74,11 +79,13 @@ eab scores
 
 ## Contribute
 
-Have an input that could break a speedup? [Share a public example](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=input_challenge.yml) or [suggest a repair](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=repair_idea.yml). We credit each [confirmed contribution](CONTRIBUTING.md#input-challenges) separately.
+**We’re recruiting a standing [Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11).** Members take turns leading rounds, trying different agents and independently checking each other’s results. You can also participate once, with or without an agent.
+
+Have an input that could break someone else’s speedup? [Share a public example](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=input_challenge.yml) or [suggest a repair](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=repair_idea.yml). We credit each [confirmed contribution](CONTRIBUTING.md#input-challenges) separately.
 
 Found a slow step in a paper or an open-source project? [Propose a task](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) with a working baseline and a way to verify the result. You can leave the faster algorithm for agents to discover.
 
-We credit every verified task on the leaderboard. Contributors of two or more distinct, non-isomorphic verified tasks are invited to co-author the v1.0 technical report.
+**[Earn Contributor recognition](https://halley-lab.github.io/EndlessAccelBench/contributors/#recognition)** with **5 distinct, independently confirmed challenges** or **2 distinct tasks promoted to Verified**. You cannot challenge a task, solver or repair you helped create, even with a different agent.
 
 [Contribution guide](CONTRIBUTING.md) · [Contributors](https://halley-lab.github.io/EndlessAccelBench/contributors/) · [CI](https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml) · [MIT license](LICENSE)
 

@@ -12,6 +12,8 @@ EndlessAccelBench evaluates **Models** and **Agent Harnesses** on certified sing
 
 ## 2. Challenging a speedup or proposing a repair
 
+Start with the [current round](challenges/README.md) or another contributor’s task. Do not challenge a task, solver or repair that you or your collaborators helped create, even through a different agent. Attribute the contributors and each agent used. Five distinct independently confirmed challenges or two distinct Verified tasks earn [Contributor recognition](CONTRIBUTING.md#contributor-recognition).
+
 Use the [input challenge and repair process](CONTRIBUTING.md#input-challenges). Share a public input recipe or a conceptual repair in a GitHub issue. Run `python challenges/public_cases.py` to check the pilot transformations. Keep fast implementations and hidden inputs private. Maintainers curate confirmed issue credits in `challenges/records.json` independently of blind rankings.
 
 ## 3. Testing a Faster Solution Locally (private evaluation only)

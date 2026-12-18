@@ -2,11 +2,24 @@
 
 You can [challenge a speedup or suggest a repair](#input-challenges) on an existing task, or [propose a new scientific task](#1-proposal-first-workflow).
 
-To keep fast reference solutions out of public training corpora, **all model and agent-harness evaluations (including `S*` records) are run centrally by maintainers in controlled blind sweeps**; external solver pull requests (`solution/solution.*`) are closed automatically.
+Maintainers run all official evaluations in controlled blind sweeps. Keep fast solvers private. External solver pull requests are closed automatically.
 
 ---
 
+## Contributor recognition
+
+Anyone can contribute now. We credit each accepted contribution in its own record. Your GitHub handle earns **Contributor** recognition on the [project website](https://halley-lab.github.io/EndlessAccelBench/contributors/#recognition) through either route.
+
+- **5 distinct confirmed input challenges** on other people's work. A second person reproduces the example, then maintainers confirm a slowdown beyond timing noise or a solver error on fresh cases. The same finding counts once per task even if more agents, seeds or issues reproduce it.
+- **2 distinct tasks promoted to Verified**. Proposals and Staging tasks do not count. Replacement versions count once. A previously Verified task keeps its credit after retirement.
+
+**No self-challenges.** If you or a collaborator proposed or implemented the task, wrote the solver under test, or contributed to the repair being challenged, share your observations as a self-test in the original issue. Do not file an input challenge against that work. A different account, model or agent does not change who did the work. Reviewers must be independent of both sides.
+
+Repairs, independent reproductions and useful negative findings get attribution in the linked discussion. They do not add to the challenge count. The [Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11) is open to volunteers at any stage. Joining the team is optional.
+
 ## Input challenges
+
+[Try community round 01](challenges/README.md) · [Copy the agent brief](challenges/round_01.txt) · [Join the Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11)
 
 A fast solver can give correct answers and still lose its advantage on a new input.
 The [challenge pilot](https://halley-lab.github.io/EndlessAccelBench/challenges/) follows two examples. Anyone can contribute a test or a repair idea without access to the private solver.
@@ -31,9 +44,20 @@ This checks public inputs with each task's baseline and original certificate. It
 3. **Carry the case forward.** Keep each confirmed recipe in the task's challenge history. For a repair, freeze the implementation privately and test it on original inputs, all earlier confirmed recipes for that revision and a new variation. Report each result, including regressions. A partial recovery can lead to another challenge.
 4. **Publish credit.** Post the revision, conditions, aggregate timings, certificate counts and limitations in the issue. Credit the first reproducible input and each demonstrated repair separately, including collaborators and agent attribution. Maintainers append one entry per confirmed issue to [the public record](challenges/records.json). The website publishes these entries on the next build. Unconfirmed proposals stay in the issue history.
 
-Each entry has a numeric GitHub `issue`, a `kind` of `challenge` or `repair`, the `task` ID, the tested `revision`, a `reference` (prior issue, pilot case or suite version), `credit` and a one-sentence `result`. Keep private solver code, holdout seeds and raw logs out of the record.
+### Recording a confirmed result
 
-These contributions are tracked separately from blind standings, task records and verified-task authorship. Changing a ranked task requires a new suite revision under the [lifecycle policy](docs/lifecycle.md).
+Maintainers append to [records.json](challenges/records.json) after review. Each entry has these fields.
+
+| Field | Contents |
+| --- | --- |
+| `issue`, `kind` | A positive GitHub issue number and either `challenge` or `repair`. |
+| `task`, `revision`, `reference` | Task ID, tested revision, and round, suite or pilot ID. For a later challenge against a recorded repair, use its exact `#123` issue reference. |
+| `finding` | Stable lowercase slug for the underlying finding, reused across seeds, agents and duplicate reports on this task. |
+| `authors`, `reviewer` | List of consenting contributor handles and one independent reviewer's handle, all in `@name` form. |
+| `target_authors` | List of additional public handles behind the work being tested. Check all participants privately before recording the result. Use `[]` if there are no additional public handles. |
+| `agents`, `result` | List of agent and model descriptions (empty for work by hand), and a one-sentence result. Keep private solvers, hidden inputs and raw logs out of the record. |
+
+Run `eab site --out _site` to validate records and regenerate [contribution totals](https://halley-lab.github.io/EndlessAccelBench/contributors/credits.json). Maintainers check identity, undisclosed conflicts and equivalent findings. The build checks declared handles, linked records, task ownership, reviewers and duplicate finding IDs. Blind rankings stay separate under the [lifecycle policy](docs/lifecycle.md).
 
 ---
 
@@ -78,13 +102,10 @@ eab redteam <task-id> --require-science
 
 ---
 
-## 4. Promotion to `Verified` & Technical Report Co-Authorship
+## 4. Promotion to `Verified`
 
 - **From `Staging` to `Verified`**:
   - Merged tasks enter **Staging** (`maintainers/lifecycle.json`) for calibration.
   - Promotion to **Verified** requires passing `deepseek-v4.1-flash` baseline screening without immediate multi-family saturation (`≥ 3` model families reaching `≥ 85%` Time Saved on first blind evaluation).
   - **Reference Oracle (`Empirical Oracle` or `Theoretical Oracle`)**: Task authors are **not** required to write a fast solver. Public `solution/solve.sh` runs the `1.00×` baseline as Harbor's certificate **Smoke Oracle**, while genuine acceleration headroom above `1.00×` is established either by an **Empirical Oracle** (a certified fast solution obtained during Staging blind calibration or shared privately by the author, archived off-repo) or, when a difficult task stumps all current frontier models (`0%` Time Saved), by a **Theoretical Oracle** in `README.md` (`## Baseline & Algorithmic Headroom`) documenting published asymptotic or structural headroom beyond an irreducible BLAS bound.
-- **Attribution & Co-Authorship**:
-  - Every **Verified** task carries permanent proposer credit on the live leaderboard and in `benchmark.json`.
-  - Contributors with **2 or more distinct tasks promoted to Verified** are invited to co-author the `EndlessAccelBench v1.0` Technical Report.
-  - **Non-isomorphic rule**: Tasks built on the same underlying acceleration mechanism under different domain wrappers (for example, multiple tree-DP variants or closely related banded-matrix formulations) count as at most **1** task toward co-authorship.
+- Every Verified task carries proposer credit on the website and in `benchmark.json`. See [Contributor recognition](#contributor-recognition).

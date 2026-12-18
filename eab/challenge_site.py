@@ -7,6 +7,7 @@ from html import escape
 from typing import Any, Dict
 from urllib.parse import urlencode
 
+from eab.community import TEAM_ISSUE
 from eab.site_theme import REPO, command, icon, tabs
 
 Row = Dict[str, Any]
@@ -89,26 +90,21 @@ def _case(case: Row, number: int, pilot_id: str) -> str:
 
 
 def _records(records: list) -> str:
-    """Only curated public fields belong in the downloadable issue register."""
-    fields = {"task", "revision", "reference", "result", "credit", "kind"}
-    seen, rows = set(), []
+    rows = []
     for row in records:
         issue = row["issue"]
-        if (set(row) != fields | {"issue"} or type(issue) is not int or issue <= 0 or issue in seen
-                or row["kind"] not in ("challenge", "repair")
-                or not all(isinstance(row[k], str) and row[k].strip() for k in fields)):
-            raise ValueError(f"Invalid or duplicate challenge record for issue {issue}")
-        seen.add(issue)
-        item = {k: escape(row[k]) for k in fields}
-        rows.append(f"""<li><a class="link" href="{REPO}/issues/{issue}">#{issue} · {item['kind'].title()} {icon("out")}</a>
-          <b>{item['credit']}</b><p>{item['result']}</p>
-          <small>{item['task']} · {item['revision']} · follows {item['reference']}</small></li>""")
+        authors = escape(", ".join(row["authors"]))
+        agents = escape(", ".join(row["agents"]) or "By hand")
+        rows.append(f"""<li><a class="link" href="{REPO}/issues/{issue}">#{issue} · {escape(row['kind'].title())} {icon("out")}</a>
+          <b>{authors}</b><p>{escape(row['result'])}</p>
+          <small>{escape(row['task'])} · {escape(row['revision'])} · follows {escape(row['reference'])}<br>
+          {agents} · Independently checked by {escape(row['reviewer'])}</small></li>""")
     if not rows:
         return ""
     return f'<section class="section" id="records"><h2>Community results</h2><ol class="records">{"".join(rows)}</ol></section>'
 
 
-def challenges(pilot: Row, records: list) -> str:
+def challenges(pilot: Row, records: list, brief: str) -> str:
     example = command('pip install -e ".[science]"\npython challenges/public_cases.py')
     cases = "".join(_case(case, i, pilot["id"]) for i, case in enumerate(pilot["cases"], start=1))
     total = sum(c["certified_per_solver"] for case in pilot["cases"] for c in case["conditions"].values())
@@ -119,15 +115,28 @@ def challenges(pilot: Row, records: list) -> str:
       <p class="intro">Two solvers lost their speed advantage on new inputs. Every answer still passed the same mathematical checks. We kept each challenging input as a test for the next repair.</p>
       <div class="actions"><a class="link" href="#toeplitz">Block Toeplitz {icon("down")}</a>
         <a class="link" href="#eit">Tomography {icon("down")}</a>
-        <a class="link" href="#contribute">Join the next round {icon("down")}</a></div>
+        <a class="link" href="#community-01">Try the open round {icon("down")}</a>
+        <a class="link" href="{REPO}/issues/{TEAM_ISSUE}">Join the Challenge Team {icon("out")}</a></div>
       </div>
       <p class="note">Select a step to inspect the recorded run. Each number compares a solver with the
       baseline on the same inputs. <b class="slow">Below 1×</b> means slower. The original and repaired solvers both passed on all {total} cases.</p>
       {cases}
       {_records(records)}
       <section class="section" id="contribute">
-        <p class="kicker">Community</p><h2>Join the next round</h2>
-        <p class="note">One public example is enough to start. You can participate without access to a private solver.</p>
+        <div id="community-01">
+          <p class="kicker">Community round 01 · Open</p><h2>Can your agent challenge the repair?</h2>
+          <p class="note">Choose a new numbering for the tomography grid. After reordering, can you still keep neighbors far apart?
+          Try any coding agent or work by hand. The public script checks six grids. Maintainers test runtime separately.</p>
+          <div class="actions"><a class="btn primary" href="{REPO}/tree/main/challenges">Run the experiment {icon("out")}</a>
+          {issue_link("input_challenge", "Submit a round 01 result", task_id="eit-adjoint-tomography", reference="community-01")}
+          <a class="link" href="{REPO}/issues/{TEAM_ISSUE}">Join the Challenge Team {icon("out")}</a></div>
+          <details class="timing"><summary>Copy the brief for your agent {icon("plus")}</summary>
+            {command(brief.strip(), "Copy agent brief")}</details>
+        </div>
+        <h3>Who can start a challenge?</h3>
+        <p class="note">Anyone can challenge someone else’s work, on any task. The team takes turns leading shared rounds.
+        A different contributor reproduces each claim. You cannot challenge your own task, solver or repair, even with another agent.
+        <a class="link" href="../contributors/#recognition">How to earn Contributor status {icon("arrow")}</a></p>
         <div class="join">
           <div><h3>Challenge a speedup</h3><p>Change one feature of a public input. Explain what stays valid and which assumption might fail.</p>
           {issue_link("input_challenge", "Submit an input")}</div>
@@ -154,7 +163,7 @@ def challenges(pilot: Row, records: list) -> str:
         <p class="note">{escape(pilot["method"])} Each condition covers two groups at three sizes.
         The rounds measure timing variation on one sample. They do not establish a worst-case bound.</p>
         <p class="note">{escape(pilot["provenance"])} The repairs carry no model credit.
-        These observations are separate from the blind evaluations.</p>
+        The pilot is excluded from both blind rankings and community challenge counts.</p>
         <div class="actions"><a class="link" href="pilot.json" download>Download pilot data (JSON) {icon("down")}</a>
         <a class="link" href="{REPO}/tree/{revision}">Suite at {revision[:7]} {icon("out")}</a>
         <span class="fine">{escape(pilot["date"])} · {escape(pilot["environment"])}</span></div>

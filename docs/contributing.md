@@ -28,7 +28,7 @@ Open a **Task Proposal Issue** first to align on scope (one task per pull reques
 3. **Problem specification (`instruction.md` and `README.md`)**
    - Include a clear small worked example in `instruction.md`, and document `## Problem Background` (with citation), `## Mathematical Certificate`, and `## Baseline & Algorithmic Headroom` in `README.md`.
 
-## 3. Local verification, promotion, and co-authorship
+## 3. Local verification and promotion
 
 ```bash
 eab sync my-task
@@ -43,4 +43,10 @@ eab redteam my-task --require-science
     1. **Empirical Oracle**: Captured automatically when at least one frontier agent achieves a certified speedup during Staging blind calibration (or supplied privately by the proposer), and archived off-repo to prevent solution leakage.
     2. **Theoretical Oracle**: Task authors never need to hand-code a fast solver. When a difficult task stumps every current frontier model (`0%` Time Saved in Staging), it still qualifies for **Verified** if `## Baseline & Algorithmic Headroom` in `README.md` documents a clear asymptotic or structural improvement from the literature beyond an irreducible single-call BLAS bound.
   - Tasks that arrive already saturated (`≥ 3` model families reaching `≥ 85%` Time Saved on initial blind evaluation) remain out of `Verified`.
-- **Attribution and Technical Report co-authorship**: Every Verified task carries permanent proposer credit on the website and in `benchmark.json`. Contributors with **2 or more distinct tasks promoted to Verified** are invited to co-author the `EndlessAccelBench v1.0` Technical Report. Variants built on the same underlying acceleration mechanism under different domain wrappers count as at most one task.
+- Every Verified task credits the proposer on the project website and in `benchmark.json`.
+
+## Contributor recognition
+
+Reach **5 distinct, independently confirmed input challenges** or **2 distinct tasks promoted to Verified** to earn Contributor recognition on the website. Changing the seed or agent does not make the same finding count twice. Replacement task versions count once.
+
+You cannot challenge a task, solver or repair you helped create. Use another contributor to independently reproduce each challenge. You can join the Challenge Team or contribute a public example before reaching either threshold.

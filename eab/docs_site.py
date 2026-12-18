@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List
 
+from eab.community import TEAM_ISSUE
 from eab.site_theme import REPO, command, icon
 
 GUIDES = {"contributing": "Contributing tasks", "evaluation": "Evaluation & metrics", "lifecycle": "Task lifecycle"}
@@ -126,7 +127,8 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
     return f"""<div class="subhead"><p class="kicker">Community</p><h1>Contributors</h1>
     <p class="intro">Bring a new problem from research or open-source software, challenge an existing speedup with a valid input, or suggest a repair.</p>
     <div class="actions"><a class="btn primary" href="../challenges/#contribute">Join an input challenge {icon("arrow")}</a>
-      <a class="btn" href="{REPO}/issues/new?template=task_proposal.yml">Propose a task {icon("out")}</a></div></div>
+      <a class="btn" href="{REPO}/issues/{TEAM_ISSUE}">Join the Challenge Team {icon("out")}</a>
+      <a class="link" href="{REPO}/issues/new?template=task_proposal.yml">Propose a task {icon("out")}</a></div></div>
     <h2 class="sr-only">Contribution records</h2>{people}
     <section class="section" id="scope"><h2>What makes a good task?</h2>
       <div class="duo rubric">
@@ -155,9 +157,8 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
       <div class="duo rubric"><div><h3>5 admission gates</h3><ol>{"".join(f"<li>{s}</li>" for s in gates)}</ol></div>
       <div><h3>8 red-team probes</h3><ol>{"".join(f"<li>{s}</li>" for s in probes)}</ol></div></div>
     </section>
-    <section class="section"><h2>Technical Report co-authorship</h2>
-      <p class="intro">Every verified task carries permanent proposer credit on the leaderboard and in <code>benchmark.json</code>.
-      Contributors with <b>2 or more distinct tasks promoted to Verified</b> are invited to co-author the EndlessAccelBench v1.0 Technical Report.</p>
-      <p class="note">Variants sharing the same underlying acceleration mechanism count as a single task. Promotion from Staging to Verified requires passing baseline screening without immediate multi-family saturation, backed by an <b>Empirical Oracle</b> or <b>Theoretical Oracle</b> confirming genuine algorithmic headroom.</p>
+    <section class="section"><h2>Task promotion</h2>
+      <p class="intro">Each Verified task credits its proposer on the leaderboard and in <code>benchmark.json</code>.
+      For promotion, maintainers check the baseline, screen for saturation and confirm that a faster algorithm is possible through an empirical result or a theoretical argument.</p>
       <a class="btn primary" href="../docs/#contributing">Read the full guide {icon("arrow")}</a>
     </section>"""

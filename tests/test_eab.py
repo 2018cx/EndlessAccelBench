@@ -14,6 +14,7 @@ from unittest.mock import patch
 from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, log_progress_pct, time_saved_pct
 from eab.challenge_site import challenges
 from eab.cli import main as cli_main
+from eab.community import community_credit
 from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, lifecycle_by_problem
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
 from eab.harbor import audit_tbs_quality_gates, parse_toml_simple, sync_task_harbor_files
@@ -224,9 +225,13 @@ class TestEndlessAccelBench(unittest.TestCase):
             for slug in ("contributing", "evaluation", "lifecycle"):
                 self.assertIn(f'<article id="{slug}">', docs)
             for heading in ("Task Proposers", "Limit Holders", "What makes a good task?",
-                            "5 admission gates", "8 red-team probes", "Technical Report co-authorship"):
+                            "5 admission gates", "8 red-team probes", "Community Contributors"):
                 self.assertIn(heading, people)
-            self.assertIn("2 or more distinct tasks promoted to Verified", people)
+            self.assertIn("2 distinct tasks promoted to Verified", people)
+            self.assertIn("5 distinct, independently confirmed challenges", people)
+            self.assertIn("issues/11", people)
+            credits = json.loads((out / "contributors/credits.json").read_text(encoding="utf-8"))
+            self.assertEqual(credits["thresholds"], {"challenges": 5, "verified_tasks": 2})
             self.assertIn("0 verified · First task wanted", people)
             for key in ("models", "harnesses", "matrix", "arena", "contributors"):
                 self.assertIn(f'id="panel-board-{key}"', home)
@@ -241,7 +246,10 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn('href="challenges/"', home)
             self.assertIn('href="../challenges/#contribute"', people)
             challenge_page = (out / "challenges/index.html").read_text(encoding="utf-8")
-            for filename in ("pilot.json", "records.json"):
+            self.assertIn('id="community-01"', challenge_page)
+            self.assertIn('aria-label="Copy agent brief"', challenge_page)
+            self.assertIn("reference=community-01", challenge_page)
+            for filename in ("pilot.json", "records.json", "round_01.txt"):
                 self.assertEqual((REPO_ROOT / "challenges" / filename).read_bytes(),
                                  (out / "challenges" / filename).read_bytes())
             for name in ("input_challenge", "repair_idea", "task_proposal", "certificate_challenge"):
@@ -291,16 +299,71 @@ class TestEndlessAccelBench(unittest.TestCase):
             for solver in ("original", "repair"):
                 self.assertEqual(len(result[solver]["trace"]), 6)
         row = {"task": pilot["cases"][0]["task"], "kind": "challenge", "issue": 123,
-               "revision": "v0.7", "reference": "pilot-01/toeplitz", "credit": "@test",
+               "revision": "v0.7", "reference": "pilot-01/toeplitz", "authors": ["@test"],
+               "agents": ["Agent <A>"], "reviewer": "@reviewer", "target_authors": [], "finding": "test",
                "result": "<script>alert(1)</script>"}
-        html = challenges(pilot, [row, dict(row, issue=124, kind="repair", reference="#123")])
+        html = challenges(pilot, [row, dict(row, issue=124, kind="repair", reference="#123")], "Brief")
+        self.assertIn("Agent &lt;A&gt;", html)
+        self.assertIn("Independently checked by @reviewer", html)
         self.assertIn("/issues/123", html)
         self.assertIn("#124 · Repair", html)
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn(row["result"], html)
-        for records in ([row, row], [dict(row, private="excluded")], [dict(row, kind="score")]):
+
+    def test_community_credit_and_conflicts(self) -> None:
+        task = dict(id="test-task", pool="verified", proposer="@alice", formalizer="@bob",
+                    records=[{"solver": "@carol"}])
+        base = dict(task="test-task", kind="challenge", revision="v0.7", reference="community-01",
+                    authors=["@chen"], reviewer="@reviewer", target_authors=["@dana"],
+                    agents=["Agent A", "Agent B"], result="Confirmed on fresh cases.")
+        rows = [dict(base, issue=i, finding=f"effect-{i}") for i in range(1, 6)]
+        def credits(records):
+            return {p["handle"]: p for p in community_credit([task], records, [])["people"]}
+
+        self.assertFalse(credits(rows[:4])["@chen"]["contributor"])
+        rows[4]["authors"] = ["@CHEN"]
+        self.assertEqual(credits(rows)["@chen"]["challenges"], [1, 2, 3, 4, 5])
+        self.assertTrue(credits(rows)["@chen"]["contributor"])
+        self.assertNotIn("@reviewer", credits(rows))
+        for author in ("@Alice", "@bob", "@carol", "@DANA", "@reviewer", "@ChEn"):
+            with self.subTest(author=author), self.assertRaises(ValueError):
+                credits([dict(rows[0], authors=["@chen", author])])
+        for invalid in (dict(rows[0], issue=6, agents=["Other agent"]),
+                        dict(rows[0], private="excluded"), dict(rows[0], issue=6, kind="score"),
+                        dict(rows[0], issue=6, reviewer="@ALICE"), dict(rows[0], issue=6, reference="#87"),
+                        dict(rows[0], finding="new-finding")):
             with self.assertRaises(ValueError):
-                challenges(pilot, records)
+                credits(rows + [invalid])
+        repair = dict(rows[4], kind="repair", reference="#1")
+        self.assertFalse(credits(rows[:4] + [repair])["@chen"]["contributor"])
+        with self.assertRaisesRegex(ValueError, "Self-challenge"):
+            credits([rows[0], repair, dict(rows[1], reference="#5")])
+        independent = dict(rows[1], reference="#5", authors=["@independent"])
+        self.assertEqual(credits([rows[0], repair, independent])["@independent"]["challenges"], [2])
+
+    def test_verified_task_credit_retirement_and_versions(self) -> None:
+        task = dict(id="first", pool="verified", proposer="@alice", formalizer="@alice", records=[])
+        tasks = [task, dict(task, id="new", pool="staging"), dict(task, id="v2", supersedes="first"),
+                 dict(task, id="retired", pool="retired", proposer="@ALICE")]
+        before = community_credit(tasks, [], [])["people"][0]
+        self.assertFalse(before["contributor"])
+        self.assertEqual(before["verified_tasks"], ["first"])
+        after = community_credit(tasks, [], [dict(id="retired", action="verify")])["people"][0]
+        self.assertTrue(after["contributor"])
+        self.assertEqual(after["verified_tasks"], ["first", "retired"])
+
+    def test_open_grid_round(self) -> None:
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from challenges.public_cases import renumber
+        from challenges.round_01 import cell_order, run
+        log = StringIO()
+        with redirect_stdout(log):
+            run(cell_order)
+        self.assertEqual(log.getvalue().count("| Pass |"), 6)
+        for order in ([1, 2, 2, 0], [0, 1, 2, 4], [1, 2], [0.0, 1.0, 2.0, 3.0]):
+            with self.assertRaisesRegex(ValueError, "permutation"):
+                renumber({"nx": 2, "ny": 2}, order)
 
     def test_pilot_public_transformations(self) -> None:
         from challenges.public_cases import EIT, TOEPLITZ, check

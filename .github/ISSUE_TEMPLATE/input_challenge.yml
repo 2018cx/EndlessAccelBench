@@ -5,8 +5,16 @@ body:
   - type: markdown
     attributes:
       value: |
-        Start with a [public example](https://github.com/Halley-Lab/EndlessAccelBench/blob/main/challenges/public_cases.py).
+        Try the [open round](https://github.com/Halley-Lab/EndlessAccelBench/tree/main/challenges) or challenge any public task.
         Keep solver code and hidden inputs private. For incorrect outputs accepted by the verifier, use the [certificate form](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=certificate_challenge.yml).
+  - type: checkboxes
+    id: independence
+    attributes:
+      label: Independent challenge
+      description: For your own work, add a self-test to its original discussion instead. Changing agents does not change the authors.
+      options:
+        - label: Neither I nor my collaborators helped create the task, solver or repair under test.
+          required: true
   - type: input
     id: task_id
     attributes:
@@ -17,9 +25,11 @@ body:
   - type: input
     id: reference
     attributes:
-      label: Suite version, pilot case or earlier issue
-      description: If you are challenging a repair, link it here.
-      placeholder: pilot-01/eit
+      label: Round, suite version, pilot case or earlier issue
+      description: Identify the result you are challenging. For a repair, link its issue.
+      placeholder: community-01
+    validations:
+      required: true
   - type: textarea
     id: recipe
     attributes:
@@ -42,8 +52,15 @@ body:
       description: Identify a likely slowdown or incorrect result. Distinguish predictions from measurements. Timings are optional.
     validations:
       required: true
+  - type: textarea
+    id: agents
+    attributes:
+      label: Agents and tools
+      description: Name each agent, its model if known and what it contributed. Write “by hand” if you worked without an agent. Omit private logs and credentials.
+    validations:
+      required: true
   - type: input
     id: credit
     attributes:
       label: Contributor credit
-      description: We use your GitHub handle by default. Credit collaborators and name any agent that helped.
+      description: We use your GitHub handle by default. Include collaborators who want public credit.

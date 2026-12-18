@@ -12,7 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from eab.benchmark import NOISE_FLOOR_SPEEDUP, load_benchmark_snapshot, time_saved_pct
 from eab.challenge_site import challenges, feature, issue_link
-from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS
+from eab.community import CHALLENGES_NEEDED, TASKS_NEEDED, TEAM_ISSUE, community_credit
+from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS, load_lifecycle
 from eab.docs_site import contributors, documentation, inline
 from eab.site_theme import HOME, REPO, STATIC, command, icon, orbit, page, tabs
 
@@ -344,7 +345,20 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
     </section>"""
 
 
-def _people(boards: Row) -> str:
+def _people(boards: Row, credit: Row) -> str:
+    rows = []
+    for person in sorted(credit["people"], key=lambda p: not p["contributor"]):
+        status = "<strong>Contributor</strong>" if person["contributor"] else "In progress"
+        rows.append(f'<tr><th scope="row">{escape(person["handle"])}</th>'
+                    f'<td>{len(person["challenges"])}</td><td>{len(person["verified_tasks"])}</td>'
+                    f'<td>{status}</td></tr>')
+    recognition = f"""<div id="recognition"><h3>Community Contributors</h3>
+      <p class="note">Earn Contributor status with <b>{CHALLENGES_NEEDED} distinct, independently confirmed challenges</b>
+      or <b>{TASKS_NEEDED} distinct tasks promoted to Verified</b>. Every accepted contribution gets credit from day one.
+      You cannot challenge a task, solver or repair you helped create, even with a different agent.</p>
+      {_table(["GitHub", "Confirmed challenges", "Verified tasks", "Status"], rows, "Community credit")}
+      <p class="fine">Joining the Challenge Team is optional. Duplicate findings count once.
+      <a class="link" href="{HOME}contributors/credits.json">Credit details (JSON) {icon("down")}</a></p></div>"""
     proposals = [
         f'<tr><th scope="row">{escape(r["proposer"])}<small>{escape(r["affiliation"])}</small></th>'
         f'<td>{r["active_problems"]}</td><td>{len(r["tracks"])}</td><td>{r["total_problems"]}</td></tr>'
@@ -356,7 +370,7 @@ def _people(boards: Row) -> str:
         for r in boards["solvers"]
     ]
     return (
-        '<div class="duo"><div><h3>Task Proposers</h3>'
+        recognition + '<div class="duo"><div><h3>Task Proposers</h3>'
         + _table(["Proposer", "Verified", "Tracks", "Total"], proposals, "Proposers")
         + '</div><div><h3>Limit Holders</h3>'
         + _table(["Solver", "Records", "Submitted", "Submitted avg", "Peak"], solvers, "Arena contributors")
@@ -514,6 +528,10 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
     lines.extend([
         "", "## Input challenges (unranked pilot)", "",
         f"- [Cases and review process]({HOME}challenges/)",
+        f"- [Open round brief]({HOME}challenges/round_01.txt)",
+        f"- [Challenge Team]({REPO}/issues/{TEAM_ISSUE})",
+        f"- [Contributor credit]({HOME}contributors/credits.json)",
+        "Challenge other people's work only. Disclose every agent used and separate measurements from hypotheses.",
         f"- [Paired measurements and traces]({HOME}challenges/pilot.json)",
         f"- [Confirmed community contributions]({HOME}challenges/records.json)",
         f"- [Public transformations]({REPO}/blob/main/challenges/public_cases.py)",
@@ -543,18 +561,21 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         for artifact in _artifacts_for_task(task):
             shutil.copyfile(repo_root / task["dir"] / artifact, folder / Path(artifact).name)
-    people = _people(snap["leaderboards"])
     source = repo_root / "challenges"
     pilot = json.loads((source / "pilot.json").read_text(encoding="utf-8"))
     records = json.loads((source / "records.json").read_text(encoding="utf-8"))
+    brief = (source / "round_01.txt").read_text(encoding="utf-8")
+    credit = community_credit(snap["problems"], records, load_lifecycle(repo_root))
+    people = _people(snap["leaderboards"], credit)
     home = _hero(snap, peak) + feature(pilot) + _boards(snap, runs, limits, people)
     home += _explorer(snap, runs, limits, out_dir)
-    for section, body in [("", home), ("Challenges", challenges(pilot, records)), ("Docs", documentation(repo_root)),
+    for section, body in [("", home), ("Challenges", challenges(pilot, records, brief)), ("Docs", documentation(repo_root)),
                           ("Contributors", contributors(snap, people))]:
         folder = out_dir / section.lower()
         folder.mkdir(exist_ok=True)
         (folder / "index.html").write_text(page(section, snap["version"], body), encoding="utf-8")
-    for name in ("pilot.json", "records.json"):
+    (out_dir / "contributors" / "credits.json").write_text(json.dumps(credit, indent=2) + "\n", encoding="utf-8")
+    for name in ("pilot.json", "records.json", "round_01.txt"):
         shutil.copyfile(source / name, out_dir / "challenges" / name)
     (out_dir / "benchmark.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "llms.txt").write_text(_llms(snap, limits), encoding="utf-8")

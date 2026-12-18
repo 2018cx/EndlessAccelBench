@@ -9,6 +9,14 @@
       "date": "2026-12-18T00:00:00Z"
     },
     {
+      "id": "certified-asymmetric-uot",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified seed exemplar: Chizat-Peyre-Schmitzer-Vialard (2018) unbalanced optimal transport with Type-II Anderson-accelerated stabilized Sinkhorn baseline on matrices up to 1120 × 1200 across two transport regimes; passed worked_sample() and 8/8 certificate probes.",
+      "date": "2026-12-18T00:00:00Z"
+    },
+    {
       "id": "eit-adjoint-tomography",
       "action": "verify",
       "tier": "tier-3",
@@ -22,6 +30,14 @@
       "tier": "tier-3",
       "reviewer": "@jweihe",
       "note": "Verified seed exemplar: Stynes-O'Riordan-Gracia non-uniform graded-mesh damped power-law Volterra integral resolvent with exponential-gauge degree-6 Horner slab-streamed BLAS-3 block-marching baseline and 52-digit Decimal oracle; passed worked_sample() and 8/8 certificate probes.",
+      "date": "2026-12-18T00:00:00Z"
+    },
+    {
+      "id": "irregular-weighted-trend-filtering",
+      "action": "verify",
+      "tier": "tier-2",
+      "reviewer": "@jweihe",
+      "note": "Verified seed exemplar: Kim-Koh-Boyd-Gorinevsky (2009) multi-channel irregular heteroscedastic L1 trend filtering with pentadiagonal solveh_banded primal-dual IPM baseline across T<=2100, C<=42; passed worked_sample() and 8/8 certificate probes.",
       "date": "2026-12-18T00:00:00Z"
     },
     {

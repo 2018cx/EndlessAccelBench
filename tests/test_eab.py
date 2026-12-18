@@ -25,11 +25,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestEndlessAccelBench(unittest.TestCase):
-    def test_six_verified_seed_tasks_cover_five_tracks_and_diverse_certificates(self) -> None:
+    def test_eight_verified_seed_tasks_cover_five_tracks_and_all_certificates(self) -> None:
         dirs = discover_problem_dirs(REPO_ROOT)
         lifecycle = lifecycle_by_problem(REPO_ROOT)
         verified = {pid for pid, entry in lifecycle.items() if entry["status"] == "active"}
-        self.assertEqual(len(verified), 6)
+        self.assertEqual(len(verified), 8)
         self.assertEqual(verified, {tdir.name for tdir in dirs})
         tracks_seen = set()
         cert_counts: Counter[str] = Counter()
@@ -44,7 +44,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                 cert_counts[rec.certificate] += 1
         self.assertEqual(len(tracks_seen), 5)
         self.assertLessEqual(tracks_seen, set(DEFAULT_TRACKS))
-        self.assertGreaterEqual(len(cert_counts), 4)
+        self.assertEqual(set(cert_counts), set(CERTIFICATE_TYPES))
         self.assertEqual(audit_suite_integrity(REPO_ROOT), [])
 
     def test_tbs_gates_reject_bad_harbor_configs_unsynced_files_and_missing_holdout(self) -> None:
@@ -125,8 +125,8 @@ class TestEndlessAccelBench(unittest.TestCase):
                 ignore=shutil.ignore_patterns(".venv", "_site", "__pycache__", "*.egg-info", ".git"),
             )
             snap = load_benchmark_snapshot(work)
-            self.assertEqual(snap["suite_version"], "v0.6")
-            self.assertEqual(snap["counts"]["active"], 6)
+            self.assertEqual(snap["suite_version"], "v0.7")
+            self.assertEqual(snap["counts"]["active"], 8)
             self.assertEqual(snap["counts"]["tracks_covered"], 5)
             self.assertEqual(snap["counts"]["retired"], 0)
             self.assertGreaterEqual(len(snap["leaderboards"]["models"]), 2)
@@ -143,7 +143,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             # Export active release and verify oracle `solution/solution.*` is stripped
             rel_dir = Path(tmp) / "release"
             manifest = export_release(work, rel_dir)
-            self.assertEqual(manifest["active_exported"], 6)
+            self.assertEqual(manifest["active_exported"], 8)
             for tdir in (rel_dir / "tasks").iterdir():
                 self.assertFalse((tdir / "solution" / "solution.py").exists())
                 self.assertFalse((tdir / "solution" / "solution.cpp").exists())
@@ -163,11 +163,11 @@ class TestEndlessAccelBench(unittest.TestCase):
             life_path.write_text(json.dumps(life, indent=2) + "\n", encoding="utf-8")
 
             snap2 = load_benchmark_snapshot(work)
-            self.assertEqual(snap2["counts"]["active"], 5)
+            self.assertEqual(snap2["counts"]["active"], 7)
             self.assertEqual(snap2["counts"]["retired"], 1)
             rel_dir2 = Path(tmp) / "release2"
             manifest2 = export_release(work, rel_dir2)
-            self.assertEqual(manifest2["active_exported"], 5)
+            self.assertEqual(manifest2["active_exported"], 7)
             self.assertEqual(manifest2["retired_excluded"], 1)
             self.assertFalse((rel_dir2 / "tasks" / "multichannel-block-toeplitz-solve").exists())
 

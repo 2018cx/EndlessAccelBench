@@ -1,6 +1,6 @@
 # Task lifecycle, suite versions, and retirement
 
-EndlessAccelBench pairs **continuous task rotation** with **versioned suite releases (`Suite v0.1` through `Suite v0.5`)** so published evaluations remain reproducible as older tasks saturate and new tasks enter. All lifecycle rulings are recorded in `maintainers/lifecycle.json`.
+Each suite version identifies the tasks and baselines used for a published leaderboard. The [changelog](https://github.com/Halley-Lab/EndlessAccelBench/blob/main/CHANGELOG.md) documents each release, and `maintainers/lifecycle.json` records individual task decisions.
 
 ## Staging and baseline calibration
 

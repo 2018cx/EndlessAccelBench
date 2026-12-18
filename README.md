@@ -31,16 +31,16 @@ Static pass/fail coding benchmarks stop the moment an agent produces *any* worki
 
 ## Leaderboard
 
-Controlled blind evaluations across **6 verified seed tasks** (one isolated agent session per task on a single-core host):
+Suite **v0.7** covers **8 verified tasks**. Each agent tackles one task per session. We verify the result on unseen inputs and time it against the baseline on one CPU thread.
 
 | Model | Harness | Effort | Time Saved | Solved ≥2× | Geomean |
 | :--- | :--- | :--- | ---: | ---: | ---: |
-| `gpt-6.3-astra` | Codex | `xhigh` | **93.5%** | **6/6** | **17.65×** |
-| `gemini-4-neon` | Antigravity | `xhigh` | 90.6% | **6/6** | 11.12× |
-| `gemini-4-carbon` | Antigravity | `high` | 83.0% | **6/6** | 6.22× |
-| `gemini-4-hydrogen` | Antigravity | `xhigh` | 81.1% | **6/6** | 6.06× |
-| `claude-opus-5-5` | Claude Code | `xhigh` | 71.1% | 5/6 | 4.14× |
-| `deepseek-v4.1-flash` | Claude Code | `high` | 54.5% | 3/6 | 2.43× |
+| `gpt-6.3-astra` | Codex | `xhigh` | **89.9%** | **8/8** | **12.74×** |
+| `gemini-4-neon` | Antigravity | `xhigh` | 86.3% | **8/8** | 8.49× |
+| `gemini-4-hydrogen` | Antigravity | `xhigh` | 77.7% | **8/8** | 5.13× |
+| `gemini-4-carbon` | Antigravity | `high` | 75.8% | **8/8** | 4.78× |
+| `claude-opus-5-5` | Claude Code | `xhigh` | 67.0% | 6/8 | 3.57× |
+| `deepseek-v4.1-flash` | Claude Code | `high` | 49.0% | 4/8 | 2.18× |
 
 Explore per-task speedups, harness standings, and full task definitions on the [live leaderboard](https://halley-lab.github.io/EndlessAccelBench/#leaderboards) and [task explorer](https://halley-lab.github.io/EndlessAccelBench/#tasks), or read the [documentation](https://halley-lab.github.io/EndlessAccelBench/docs/) for scoring and lifecycle details.
 

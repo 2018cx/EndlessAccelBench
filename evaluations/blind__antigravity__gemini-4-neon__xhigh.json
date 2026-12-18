@@ -1,9 +1,9 @@
 {
   "benchmark": "EndlessAccelBench: Agents' Endless Acceleration on Certified Algorithmic Problems",
-  "suite_version": "v0.6",
+  "suite_version": "v0.7",
   "eab_version": "0.1.0",
   "source": "eab-eval",
-  "evaluated_at": "2026-12-17T21:03:56Z",
+  "evaluated_at": "2026-12-18T05:21:37Z",
   "environment": {
     "system": "darwin",
     "arch": "arm64",
@@ -16,18 +16,18 @@
   "harness": "antigravity",
   "reasoning_effort": "xhigh",
   "summary": {
-    "active_problems": 6,
-    "certificate_passed": 6,
+    "active_problems": 8,
+    "certificate_passed": 8,
     "valid_rate": 1.0,
-    "time_saved_pct": 90.6,
-    "solved_at_2x": 6,
+    "time_saved_pct": 86.3,
+    "solved_at_2x": 8,
     "solved_at_2x_pct": 100.0,
-    "geomean_speedup": 11.116,
-    "valid_geomean_speedup": 11.116,
+    "geomean_speedup": 8.491,
+    "valid_geomean_speedup": 8.491,
     "peak_speedup": 15.72,
-    "log_progress_pct": 84.9,
-    "limit_proximity_pct": 84.9,
-    "new_limits_set": 1
+    "log_progress_pct": 88.6,
+    "limit_proximity_pct": 88.6,
+    "new_limits_set": 3
   },
   "results": [
     {
@@ -68,6 +68,48 @@
           "speedup": 15.982,
           "baseline_ms": 224.999,
           "solution_ms": 13.991,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "certified-asymmetric-uot",
+      "track": "convex-optimal-transport",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 3.562,
+      "time_saved_pct": 71.9,
+      "solved_at_2x": true,
+      "pooled_speedup": 3.952,
+      "iqr_speedup": 0.442,
+      "round_speedups": [
+        3.952,
+        4.369,
+        3.613,
+        4.055,
+        3.61,
+        4.726,
+        3.869
+      ],
+      "baseline_ms": 186.83,
+      "solution_ms": 48.29,
+      "best_known_speedup": 1.0,
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup effective 3.56x, pooled 3.95x (186.8 ms -> 48.3 ms); groups: multimodal_clusters=4.318x (pass), asymmetric_mass_mismatch=3.562x (pass)",
+      "timing_groups": {
+        "multimodal_clusters": {
+          "cases": 3,
+          "speedup": 4.318,
+          "baseline_ms": 107.511,
+          "solution_ms": 24.908,
+          "passed": true
+        },
+        "asymmetric_mass_mismatch": {
+          "cases": 3,
+          "speedup": 3.562,
+          "baseline_ms": 82.615,
+          "solution_ms": 22.56,
           "passed": true
         }
       }
@@ -152,6 +194,48 @@
           "speedup": 14.84,
           "baseline_ms": 114.851,
           "solution_ms": 7.259,
+          "passed": true
+        }
+      }
+    },
+    {
+      "id": "irregular-weighted-trend-filtering",
+      "track": "signal-statistics",
+      "verdict": "valid",
+      "certificate_passed": true,
+      "effective_speedup": 4.021,
+      "time_saved_pct": 75.1,
+      "solved_at_2x": true,
+      "pooled_speedup": 4.136,
+      "iqr_speedup": 0.322,
+      "round_speedups": [
+        4.136,
+        3.916,
+        4.487,
+        4.238,
+        3.249,
+        4.052,
+        4.477
+      ],
+      "baseline_ms": 252.33,
+      "solution_ms": 61.33,
+      "best_known_speedup": 1.0,
+      "pct_of_best_known": 100.0,
+      "new_best_known": true,
+      "detail": "speedup effective 4.02x, pooled 4.14x (252.3 ms -> 61.3 ms); groups: jittered_sampling=4.021x (pass), multirate_burst_sampling=4.245x (pass)",
+      "timing_groups": {
+        "jittered_sampling": {
+          "cases": 3,
+          "speedup": 4.021,
+          "baseline_ms": 119.626,
+          "solution_ms": 29.717,
+          "passed": true
+        },
+        "multirate_burst_sampling": {
+          "cases": 3,
+          "speedup": 4.245,
+          "baseline_ms": 133.652,
+          "solution_ms": 31.608,
           "passed": true
         }
       }
@@ -274,5 +358,13 @@
         }
       }
     }
-  ]
+  ],
+  "provenance": {
+    "unchanged_tasks_from": "archive_v0.6/blind__antigravity__gemini-4-neon__xhigh.json",
+    "original_evaluated_at": "2026-12-17T21:03:56Z",
+    "additional_tasks_evaluated_at": {
+      "certified-asymmetric-uot": "2026-12-18T05:21:34Z",
+      "irregular-weighted-trend-filtering": "2026-12-18T05:21:37Z"
+    }
+  }
 }

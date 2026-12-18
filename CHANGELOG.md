@@ -1,6 +1,14 @@
 # Changelog & Versioned Suite History
 
-EndlessAccelBench uses **versioned suite snapshots (`suite_version` in `eab.json`)** alongside **Endless dynamic saturation rotation** so model and harness evaluations remain strictly comparable across benchmark updates. Historical evaluation JSONs from earlier suites are preserved untouched under `evaluations/archive_<version>/`.
+Each suite version fixes the task set and baselines for a leaderboard. Earlier evaluation reports remain available under `evaluations/archive_<version>/`.
+
+## Suite `v0.7` (2026-12-18) — Eight verified tasks
+
+- Restored asymmetric unbalanced optimal transport and irregular weighted trend filtering. Both tasks use a primal–dual gap to certify the result. The suite now covers all five certificate types across five research areas.
+- Kept the original six tasks and their 36 measurements unchanged. Each of the six agent configurations received an independent attempt on each restored task, with the same single-thread timing protocol and host as v0.6.
+- All 48 submissions passed the mathematical certificates, and 42 reached at least 2× speedup. Both Opus trials on the restored tasks resumed from their own working files after API interruptions.
+- In a separate stress test, the transport baseline failed the certificate on a 231 × 587 instance with ε ≈ 0.01013. The scored generators use ε ≥ 0.013. We kept the baseline and scoring protocol unchanged.
+- Archived the original six-task leaderboard reports in [evaluations/archive_v0.6](evaluations/archive_v0.6/). The eight-task reports record when each additional task was evaluated.
 
 ## Suite `v0.6` (2026-12-18) — Curated 6-Task Seed Exemplar Suite & Single-Task-Per-Session Blind Evaluation
 

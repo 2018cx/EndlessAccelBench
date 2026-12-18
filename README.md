@@ -1,6 +1,16 @@
-# EndlessAccelBench
+<h1 align="center">EndlessAccelBench</h1>
 
-[Leaderboard](https://halley-lab.github.io/EndlessAccelBench/#leaderboards) · [Tasks](https://halley-lab.github.io/EndlessAccelBench/#tasks) · [Quickstart](#quickstart) · [Documentation](https://halley-lab.github.io/EndlessAccelBench/docs/) · [Contribute](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://halley-lab.github.io/EndlessAccelBench/#leaderboards"><img alt="Leaderboard" src="https://img.shields.io/badge/Leaderboard-244cb3?style=for-the-badge"></a>
+  <a href="https://halley-lab.github.io/EndlessAccelBench/docs/"><img alt="Docs" src="https://img.shields.io/badge/Docs-105864?style=for-the-badge"></a>
+  <a href="https://halley-lab.github.io/EndlessAccelBench/contributors/"><img alt="Contribute" src="https://img.shields.io/badge/Contribute-f26b35?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml"><img alt="Referee CI" src="https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml/badge.svg"></a>
+  <a href="https://harborframework.com/"><img alt="Harbor 1.0" src="https://img.shields.io/badge/Harbor-1.0-244cb3"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-193d99"></a>
+</p>
 
 **How much faster can an AI agent make a working algorithm?**
 

@@ -91,10 +91,10 @@ def tabs(key: str, label: str, items: List[Tuple[str, str, str]]) -> str:
     )
 
 
-def command(code: str, label: str = "Copy command") -> str:
+def command(code: str) -> str:
     return (
         f'<div class="command"><pre><code>{escape(code)}</code></pre>'
-        f'<button class="copy" aria-label="{escape(label)}" title="{escape(label)}">{icon("copy")}</button></div>'
+        f'<button class="copy" aria-label="Copy command" title="Copy command">{icon("copy")}</button></div>'
     )
 
 

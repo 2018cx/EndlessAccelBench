@@ -104,7 +104,7 @@ def _records(records: list) -> str:
     return f'<section class="section" id="records"><h2>Community results</h2><ol class="records">{"".join(rows)}</ol></section>'
 
 
-def challenges(pilot: Row, records: list, brief: str) -> str:
+def challenges(pilot: Row, records: list) -> str:
     example = command('pip install -e ".[science]"\npython challenges/public_cases.py')
     cases = "".join(_case(case, i, pilot["id"]) for i, case in enumerate(pilot["cases"], start=1))
     total = sum(c["certified_per_solver"] for case in pilot["cases"] for c in case["conditions"].values())
@@ -130,8 +130,6 @@ def challenges(pilot: Row, records: list, brief: str) -> str:
           <div class="actions"><a class="btn primary" href="{REPO}/tree/main/challenges">Run the experiment {icon("out")}</a>
           {issue_link("input_challenge", "Submit a round 01 result", task_id="eit-adjoint-tomography", reference="community-01")}
           <a class="link" href="{REPO}/issues/{TEAM_ISSUE}">Join the Challenge Team {icon("out")}</a></div>
-          <details class="timing"><summary>Copy the brief for your agent {icon("plus")}</summary>
-            {command(brief.strip(), "Copy agent brief")}</details>
         </div>
         <h3>Who can start a challenge?</h3>
         <p class="note">Anyone can challenge someone else’s work, on any task. The team takes turns leading shared rounds.

@@ -247,9 +247,11 @@ class TestEndlessAccelBench(unittest.TestCase):
             self.assertIn('href="../challenges/#contribute"', people)
             challenge_page = (out / "challenges/index.html").read_text(encoding="utf-8")
             self.assertIn('id="community-01"', challenge_page)
-            self.assertIn('aria-label="Copy agent brief"', challenge_page)
+            self.assertNotIn("brief", challenge_page.lower())
+            self.assertIn("blob/main/challenges/round_01.txt", llms)
+            self.assertFalse((out / "challenges/round_01.txt").exists())
             self.assertIn("reference=community-01", challenge_page)
-            for filename in ("pilot.json", "records.json", "round_01.txt"):
+            for filename in ("pilot.json", "records.json"):
                 self.assertEqual((REPO_ROOT / "challenges" / filename).read_bytes(),
                                  (out / "challenges" / filename).read_bytes())
             for name in ("input_challenge", "repair_idea", "task_proposal", "certificate_challenge"):
@@ -302,7 +304,7 @@ class TestEndlessAccelBench(unittest.TestCase):
                "revision": "v0.7", "reference": "pilot-01/toeplitz", "authors": ["@test"],
                "agents": ["Agent <A>"], "reviewer": "@reviewer", "target_authors": [], "finding": "test",
                "result": "<script>alert(1)</script>"}
-        html = challenges(pilot, [row, dict(row, issue=124, kind="repair", reference="#123")], "Brief")
+        html = challenges(pilot, [row, dict(row, issue=124, kind="repair", reference="#123")])
         self.assertIn("Agent &lt;A&gt;", html)
         self.assertIn("Independently checked by @reviewer", html)
         self.assertIn("/issues/123", html)

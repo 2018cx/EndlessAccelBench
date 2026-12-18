@@ -528,7 +528,7 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
     lines.extend([
         "", "## Input challenges (unranked pilot)", "",
         f"- [Cases and review process]({HOME}challenges/)",
-        f"- [Open round brief]({HOME}challenges/round_01.txt)",
+        f"- [Open round brief]({REPO}/blob/main/challenges/round_01.txt)",
         f"- [Challenge Team]({REPO}/issues/{TEAM_ISSUE})",
         f"- [Contributor credit]({HOME}contributors/credits.json)",
         "Challenge other people's work only. Disclose every agent used and separate measurements from hypotheses.",
@@ -564,18 +564,17 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
     source = repo_root / "challenges"
     pilot = json.loads((source / "pilot.json").read_text(encoding="utf-8"))
     records = json.loads((source / "records.json").read_text(encoding="utf-8"))
-    brief = (source / "round_01.txt").read_text(encoding="utf-8")
     credit = community_credit(snap["problems"], records, load_lifecycle(repo_root))
     people = _people(snap["leaderboards"], credit)
     home = _hero(snap, peak) + feature(pilot) + _boards(snap, runs, limits, people)
     home += _explorer(snap, runs, limits, out_dir)
-    for section, body in [("", home), ("Challenges", challenges(pilot, records, brief)), ("Docs", documentation(repo_root)),
+    for section, body in [("", home), ("Challenges", challenges(pilot, records)), ("Docs", documentation(repo_root)),
                           ("Contributors", contributors(snap, people))]:
         folder = out_dir / section.lower()
         folder.mkdir(exist_ok=True)
         (folder / "index.html").write_text(page(section, snap["version"], body), encoding="utf-8")
     (out_dir / "contributors" / "credits.json").write_text(json.dumps(credit, indent=2) + "\n", encoding="utf-8")
-    for name in ("pilot.json", "records.json", "round_01.txt"):
+    for name in ("pilot.json", "records.json"):
         shutil.copyfile(source / name, out_dir / "challenges" / name)
     (out_dir / "benchmark.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "llms.txt").write_text(_llms(snap, limits), encoding="utf-8")

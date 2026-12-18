@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from eab.benchmark import audit_suite_integrity, load_benchmark_snapshot, log_progress_pct, time_saved_pct
+from eab.challenge_site import challenges
 from eab.cli import main as cli_main
 from eab.config import CERTIFICATE_TYPES, DEFAULT_TRACKS, lifecycle_by_problem
 from eab.evaluation import evaluate_attempts, export_release, import_harbor_job
@@ -204,7 +205,7 @@ class TestEndlessAccelBench(unittest.TestCase):
             docs = (out / "docs/index.html").read_text(encoding="utf-8")
             people = (out / "contributors/index.html").read_text(encoding="utf-8")
             pages = {path: Page(path) for path in out.rglob("*.html")}
-            self.assertEqual(len(pages), 3)
+            self.assertEqual(len(pages), 4)
             for path, page in pages.items():
                 self.assertEqual(len(page.ids), len(set(page.ids)))
                 for ref in page.refs:
@@ -235,6 +236,23 @@ class TestEndlessAccelBench(unittest.TestCase):
             llms = (out / "llms.txt").read_text(encoding="utf-8")
             self.assertIn(snap["canary"], llms)
             self.assertIn("benchmark.json", llms)
+            self.assertIn("challenges/pilot.json", llms)
+            self.assertIn("challenges/records.json", llms)
+            self.assertIn('href="challenges/"', home)
+            self.assertIn('href="../challenges/#contribute"', people)
+            challenge_page = (out / "challenges/index.html").read_text(encoding="utf-8")
+            for filename in ("pilot.json", "records.json"):
+                self.assertEqual((REPO_ROOT / "challenges" / filename).read_bytes(),
+                                 (out / "challenges" / filename).read_bytes())
+            for name in ("input_challenge", "repair_idea", "task_proposal", "certificate_challenge"):
+                self.assertIn(f"template={name}.yml", challenge_page)
+                self.assertTrue((REPO_ROOT / ".github/ISSUE_TEMPLATE" / (name + ".yml")).is_file())
+            self.assertIn("reference=pilot-01%2Ftoeplitz", challenge_page)
+            self.assertIn("reference=pilot-01%2Feit", challenge_page)
+            self.assertIn("0.84×", challenge_page)
+            self.assertIn("37.72×", home)
+            self.assertNotIn("pilot-01", json.dumps(snap))
+            self.assertNotIn("37.716×", home)
             self.assertIn('class="winner"', home)
             self.assertIn("Time saved", home)
             self.assertIn("Solved &ge;2×", home)
@@ -262,12 +280,40 @@ class TestEndlessAccelBench(unittest.TestCase):
                 self.assertFalse((folder / "solution.py").exists())
                 self.assertFalse((folder / "solution.cpp").exists())
 
+    def test_pilot_measurements_and_community_credit(self) -> None:
+        pilot = json.loads((REPO_ROOT / "challenges/pilot.json").read_text(encoding="utf-8"))
+        self.assertIs(pilot["ranked"], False)
+        expected = [(37.716, 36.818), (0.289, 12.489), (0.250, 1.296), (8.214, 8.290), (0.835, 6.935)]
+        results = [c for case in pilot["cases"] for c in case["conditions"].values()]
+        self.assertEqual([(r["original"]["speedup"], r["repair"]["speedup"]) for r in results], expected)
+        for result in results:
+            self.assertEqual(result["certified_per_solver"], 6)
+            for solver in ("original", "repair"):
+                self.assertEqual(len(result[solver]["trace"]), 6)
+        row = {"task": pilot["cases"][0]["task"], "kind": "challenge", "issue": 123,
+               "revision": "v0.7", "reference": "pilot-01/toeplitz", "credit": "@test",
+               "result": "<script>alert(1)</script>"}
+        html = challenges(pilot, [row, dict(row, issue=124, kind="repair", reference="#123")])
+        self.assertIn("/issues/123", html)
+        self.assertIn("#124 · Repair", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertNotIn(row["result"], html)
+        for records in ([row, row], [dict(row, private="excluded")], [dict(row, kind="score")]):
+            with self.assertRaises(ValueError):
+                challenges(pilot, records)
+
+    def test_pilot_public_transformations(self) -> None:
+        from challenges.public_cases import EIT, TOEPLITZ, check
+        self.assertEqual(check(TOEPLITZ), 12)
+        self.assertEqual(check(EIT), 6)
+
     def test_site_empty_blind_board_and_escaped_content(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             pid = "multichannel-block-toeplitz-solve"
             shutil.copytree(REPO_ROOT / "tasks" / pid, root / "tasks" / pid)
             shutil.copytree(REPO_ROOT / "docs", root / "docs")
+            shutil.copytree(REPO_ROOT / "challenges", root / "challenges")
             payload = "</code><script>alert(123)</script>"
             with (root / "tasks" / pid / "instruction.md").open("a", encoding="utf-8") as f:
                 f.write(payload)

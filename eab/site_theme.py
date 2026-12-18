@@ -103,7 +103,7 @@ def page(section: str, version: str, body: str) -> str:
     title = (section + " · " if section else "") + "EndlessAccelBench"
     links = []
     for label, dest in (("Leaderboards", "#leaderboards"), ("Tasks", "#tasks"),
-                        ("Docs", "docs/"), ("Contributors", "contributors/")):
+                        ("Challenges", "challenges/"), ("Docs", "docs/"), ("Contributors", "contributors/")):
         current = ' aria-current="page"' if label == section else ""
         href = (base if section or not dest.startswith("#") else "") + dest
         links.append(f'<a href="{href}"{current}>{label}</a>')
@@ -113,7 +113,7 @@ def page(section: str, version: str, body: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{title}</title>
-  <meta name="description" content="An ever-evolving benchmark for AI agents where working code is 0% and algorithmic acceleration has no finish line.">
+  <meta name="description" content="How much time can AI agents save on scientific computations? Explore certified speedups and the inputs that challenge them.">
   <link rel="icon" href="{base}mark.svg" type="image/svg+xml">
   <script>try{{const theme=localStorage.getItem('eab-theme');if(theme)document.documentElement.dataset.theme=theme}}catch{{}}</script>
   <link rel="stylesheet" href="{base}site.css">

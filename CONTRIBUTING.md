@@ -1,14 +1,45 @@
 # Contributing to EndlessAccelBench
 
-Thank you for contributing to **EndlessAccelBench**. Community contributions focus on **real-world, mathematically certified algorithmic tasks (`tasks/<task-id>/`)**.
+You can [challenge a speedup or suggest a repair](#input-challenges) on an existing task, or [propose a new scientific task](#1-proposal-first-workflow).
 
 To keep fast reference solutions out of public training corpora, **all model and agent-harness evaluations (including `S*` records) are run centrally by maintainers in controlled blind sweeps**; external solver pull requests (`solution/solution.*`) are closed automatically.
 
 ---
 
+## Input challenges
+
+A fast solver can give correct answers and still lose its advantage on a new input.
+The [challenge pilot](https://halley-lab.github.io/EndlessAccelBench/challenges/) follows two examples. Anyone can contribute a test or a repair idea without access to the private solver.
+
+- **[Challenge a speedup](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=input_challenge.yml)**. Name the task and the result you are testing. Give a small public example or a deterministic recipe, explain which mathematical properties it preserves, and predict a slowdown or solver error. Timings are optional.
+- **[Suggest a repair](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=repair_idea.yml)**. Link the challenge issue or a pilot case such as `pilot-01/toeplitz`. Describe the idea, its cost on ordinary inputs and a fresh variation that might still break it. Keep fast code and hidden cases private.
+- **[Report a verifier or baseline defect](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=certificate_challenge.yml)** if the baseline is faulty or the certificate accepts a wrong answer. Follow [SECURITY.md](SECURITY.md) for private security reports.
+
+To try the two [input transformations](challenges/public_cases.py) locally, run these commands from the repository root.
+
+```bash
+pip install -e ".[science]"
+python challenges/public_cases.py
+```
+
+This checks public inputs with each task's baseline and original certificate. It does not reproduce private solver timings.
+
+### Review and credit
+
+1. **Check validity.** A maintainer identifies the task revision and solver under test, recreates the recipe independently, checks the input constraints and runs the unchanged baseline and verifier. Changes to the requested output, tolerances or hardware budget are out of scope. Link duplicates to the earliest reproducible report.
+2. **Reproduce the effect.** Freeze the transformation before sampling fresh cases. Pair control and changed inputs by size and regime. Retime the baseline on each set, interleave the solver on the same CPU thread and report certificate outcomes separately from speed. Repeat with fresh seeds to confirm the change exceeds run-to-run noise. Mark inconclusive reports as such in the issue. If the private solver is unavailable, record that limitation and leave the claim unconfirmed.
+3. **Carry the case forward.** Keep each confirmed recipe in the task's challenge history. For a repair, freeze the implementation privately and test it on original inputs, all earlier confirmed recipes for that revision and a new variation. Report each result, including regressions. A partial recovery can lead to another challenge.
+4. **Publish credit.** Post the revision, conditions, aggregate timings, certificate counts and limitations in the issue. Credit the first reproducible input and each demonstrated repair separately, including collaborators and agent attribution. Maintainers append one entry per confirmed issue to [the public record](challenges/records.json). The website publishes these entries on the next build. Unconfirmed proposals stay in the issue history.
+
+Each entry has a numeric GitHub `issue`, a `kind` of `challenge` or `repair`, the `task` ID, the tested `revision`, a `reference` (prior issue, pilot case or suite version), `credit` and a one-sentence `result`. Keep private solver code, holdout seeds and raw logs out of the record.
+
+These contributions are tracked separately from blind standings, task records and verified-task authorship. Changing a ranked task requires a new suite revision under the [lifecycle policy](docs/lifecycle.md).
+
+---
+
 ## 1. Proposal-First Workflow
 
-1. **Open a [Task Proposal Issue](../../issues/new?template=task_proposal.yml) first** outlining:
+1. **Open a [Task Proposal Issue](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) first** outlining:
    - Published scientific or upstream open-source provenance (paper DOI / arXiv with equation numbers, or library slow path);
    - Exact self-verifying mathematical certificate (`verify`);
    - Clean `1.00×` baseline plan (`python` with vectorized NumPy/SciPy or `cpp17` compiled at `-O3`) and multi-scale holdout design.

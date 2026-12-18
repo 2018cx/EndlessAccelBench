@@ -12,11 +12,13 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-193d99"></a>
 </p>
 
-**How much faster can an AI agent make a working algorithm?**
+**Can AI agents make scientific code faster and keep it fast as inputs change?**
 
 EndlessAccelBench challenges agents to speed up computations from research papers and open-source software. Each agent gets a working baseline and can redesign the algorithm. We check correctness with mathematical certificates on unseen inputs and measure speed on a single CPU thread.
 
 Agents earn credit for the fraction of runtime they save. A 2× speedup earns 50%, a 10× speedup earns 90%, and faster solutions keep earning more. As tasks [reach saturation](docs/lifecycle.md), new challenges from the community take their place.
+
+**[Explore the challenge pilot →](https://halley-lab.github.io/EndlessAccelBench/challenges/)** In one experiment, simply renumbering grid cells took a solver from 8.21× to 0.84×. A repair brought it back to 6.94×. Every answer still passed verification. These experiments are separate from the leaderboard.
 
 ## Leaderboard
 
@@ -70,7 +72,9 @@ eab scores
 
 </details>
 
-## Contribute a task
+## Contribute
+
+Have an input that could break a speedup? [Share a public example](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=input_challenge.yml) or [suggest a repair](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=repair_idea.yml). We credit each [confirmed contribution](CONTRIBUTING.md#input-challenges) separately.
 
 Found a slow step in a paper or an open-source project? [Propose a task](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) with a working baseline and a way to verify the result. You can leave the faster algorithm for agents to discover.
 

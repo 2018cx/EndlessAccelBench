@@ -11,6 +11,7 @@ import shutil
 from typing import Any, Dict, List, Optional, Tuple
 
 from eab.benchmark import NOISE_FLOOR_SPEEDUP, load_benchmark_snapshot, time_saved_pct
+from eab.challenge_site import challenges, feature, issue_link
 from eab.config import CERTIFICATE_TYPES, DIFFICULTY_TIERS
 from eab.docs_site import contributors, documentation, inline
 from eab.site_theme import HOME, REPO, STATIC, command, icon, orbit, page, tabs
@@ -90,17 +91,6 @@ def _hero(snap: Row, peak: float) -> str:
         (len(boards["blind_harnesses"]), "Harnesses"),
         (f'{counts["tracks_covered"]}/{counts["tracks_total"]}', "Tracks seeded"),
     ]
-    stages = [
-        ("baseline", "Start at 1.00× (0%)", "Working code · routine tweaks folded in"),
-        ("certificate", "Exact math certificate", "Duality, KKT & invariants"),
-        ("verified", "No pass/fail ceiling", "Ranked by Time Saved (1 − 1/S)"),
-        ("retired", "Retire when saturated", "Archives at ≥85% across 3 families"),
-        ("staging", "Continuous renewal", "New research tasks enter Staging"),
-    ]
-    flow = "".join(
-        f'<li>{icon(symbol)}<div><strong>{title}</strong><small>{caption}</small></div></li>'
-        for symbol, title, caption in stages
-    )
     values = "".join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for value, label in stats)
     harbor_run = HARBOR.format(path="_export/tasks").replace(" -m ", " \\\n  -m ")
     quick = tabs("quick", "Quickstart", [
@@ -119,15 +109,16 @@ def _hero(snap: Row, peak: float) -> str:
       <div>
         <p class="kicker">Halley-Lab <span>/</span> Endless Algorithmic Acceleration</p>
         <h1>Endless<em>Accel</em>Bench</h1>
-        <p class="subtitle">Where working code is the starting line — and acceleration has no finish line.</p>
-        <p class="intro">Static pass/fail benchmarks stop the moment code passes a test, and expire once frontier models saturate the suite. EndlessAccelBench starts from a working 1.00× baseline (0% time saved), rewards open-ended algorithmic speedups under exact mathematical verification, and continuously retires saturated tasks as harder research bottlenecks rotate in.</p>
+        <p class="subtitle">Can AI agents make scientific code faster?</p>
+        <p class="intro">Agents start with working code from scientific research and open-source software.
+        We check each answer with a mathematical certificate and measure time saved on unseen inputs.
+        Our <a class="link" href="challenges/">challenge pilot</a> tests whether those gains survive a change in the inputs.</p>
         <div class="actions"><a class="btn primary" href="#leaderboards">View leaderboards {icon("down")}</a>
         <a class="btn" href="#tasks">Explore tasks {icon("arrow")}</a></div>
         <dl class="stats">{values}</dl>
       </div>
       <div>{orbit(peak, top_saved, top_lbl)}<div class="terminal">{quick}</div></div>
-    </div>
-    <a class="flow" href="docs/#lifecycle" title="How EndlessAccelBench stays unsaturated as frontier models advance"><ol>{flow}</ol></a>"""
+    </div>"""
 
 
 def _table(
@@ -345,7 +336,7 @@ def _boards(snap: Row, runs: List[Run], limits: Dict[str, float], people: str) -
         )),
         ("matrix", icon("matrix") + "Per-Task Matrix", _matrix(snap["active_problems"], runs, limits, noise_floor)),
         ("arena", icon("arena") + "All-Time Records", arena_panel),
-        ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">How to contribute a task →</a>'),
+        ("contributors", icon("people") + "Contributors", people + '<a class="link" href="contributors/">How to contribute →</a>'),
     ]
     return f"""<section id="leaderboards" class="section">
       <div class="heading"><h2>Leaderboards</h2><a class="link" href="docs/#evaluation">How scoring works {icon("arrow")}</a></div>
@@ -461,6 +452,7 @@ def _task(task: Row, runs: List[Run], limit: float, folder: Path) -> str:
     </summary>
     <div class="content">{retirement}<p>{escape(task["description"])}</p>{prov_html}
     {_comparison(task, runs, limit)}
+    {issue_link("input_challenge", "Challenge this task", task_id=pid)}
     <h3>Harbor files</h3>{tabs("file-" + pid, "Task source files", files)}
     <h3>Run this task</h3>
     {command("eab run " + pid + " " + sol_name)}
@@ -519,6 +511,16 @@ def _llms(snap: Row, limits: Dict[str, float]) -> str:
         "", "## Resources", "", f"- [Snapshot]({HOME}benchmark.json)", f"- [Evaluation]({HOME}docs/#evaluation)",
         f"- [Contributors]({HOME}contributors/)", f"- [Lifecycle]({HOME}docs/#lifecycle)", f"- [Repository]({REPO})",
     ]
+    lines.extend([
+        "", "## Input challenges (unranked pilot)", "",
+        f"- [Cases and review process]({HOME}challenges/)",
+        f"- [Paired measurements and traces]({HOME}challenges/pilot.json)",
+        f"- [Confirmed community contributions]({HOME}challenges/records.json)",
+        f"- [Public transformations]({REPO}/blob/main/challenges/public_cases.py)",
+        f"- [Submit a public input recipe]({REPO}/issues/new?template=input_challenge.yml)",
+        f"- [Suggest a repair]({REPO}/issues/new?template=repair_idea.yml)",
+        "Use public examples only. Keep fast solvers and holdout data private. Challenge results never enter the blind scores.",
+    ])
     for task in snap["problems"]:
         pid = task["id"]
         lines.extend(["", f"## {pid}", "", f'{task["pool"]} · {task["track"]} · {task["certificate"]} · '
@@ -542,11 +544,18 @@ def build_site(repo_root: Path, out_dir: Path) -> Path:
         for artifact in _artifacts_for_task(task):
             shutil.copyfile(repo_root / task["dir"] / artifact, folder / Path(artifact).name)
     people = _people(snap["leaderboards"])
-    home = _hero(snap, peak) + _boards(snap, runs, limits, people) + _explorer(snap, runs, limits, out_dir)
-    for section, body in [("", home), ("Docs", documentation(repo_root)), ("Contributors", contributors(snap, people))]:
+    source = repo_root / "challenges"
+    pilot = json.loads((source / "pilot.json").read_text(encoding="utf-8"))
+    records = json.loads((source / "records.json").read_text(encoding="utf-8"))
+    home = _hero(snap, peak) + feature(pilot) + _boards(snap, runs, limits, people)
+    home += _explorer(snap, runs, limits, out_dir)
+    for section, body in [("", home), ("Challenges", challenges(pilot, records)), ("Docs", documentation(repo_root)),
+                          ("Contributors", contributors(snap, people))]:
         folder = out_dir / section.lower()
         folder.mkdir(exist_ok=True)
         (folder / "index.html").write_text(page(section, snap["version"], body), encoding="utf-8")
+    for name in ("pilot.json", "records.json"):
+        shutil.copyfile(source / name, out_dir / "challenges" / name)
     (out_dir / "benchmark.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out_dir / "llms.txt").write_text(_llms(snap, limits), encoding="utf-8")
     return out_dir / "index.html"

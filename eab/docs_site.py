@@ -89,7 +89,7 @@ def documentation(root: Path) -> str:
         )
     return f"""<div class="subhead"><p class="kicker">Field guide</p><h1>Documentation</h1></div>
     <div class="manual"><aside><nav aria-label="Documentation">{"".join(nav)}</nav></aside>
-    <div class="prose">{"".join(content)}</div></div>"""
+    <div class="prose"><a class="link" href="../challenges/#contribute">Contribute an input challenge or repair {icon("arrow")}</a>{"".join(content)}</div></div>"""
 
 
 def contributors(snap: Dict[str, Any], people: str) -> str:
@@ -124,7 +124,9 @@ def contributors(snap: Dict[str, Any], people: str) -> str:
         "eab redteam my-task --require-science"
     )
     return f"""<div class="subhead"><p class="kicker">Community</p><h1>Contributors</h1>
-    <p class="intro">Contribute real computational bottlenecks from scientific research and open-source software, paired with a clean 1.00× baseline and an exact mathematical verifier.</p></div>
+    <p class="intro">Bring a new problem from research or open-source software, challenge an existing speedup with a valid input, or suggest a repair.</p>
+    <div class="actions"><a class="btn primary" href="../challenges/#contribute">Join an input challenge {icon("arrow")}</a>
+      <a class="btn" href="{REPO}/issues/new?template=task_proposal.yml">Propose a task {icon("out")}</a></div></div>
     <h2 class="sr-only">Contribution records</h2>{people}
     <section class="section" id="scope"><h2>What makes a good task?</h2>
       <div class="duo rubric">

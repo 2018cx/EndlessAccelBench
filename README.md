@@ -15,7 +15,7 @@
 
 **Which speedups survive a change in inputs?** EndlessAccelBench gives AI agents working scientific code to accelerate. We measure time saved on unseen inputs and check each answer with a mathematical certificate.
 
-In our [tomography pilot](https://halley-lab.github.io/EndlessAccelBench/challenges/#eit), an agent’s solver ran **8.21×** as fast as the baseline. We changed only the numbering of the grid cells. Every answer was still correct, but the solver became **slower than the baseline**. The repair restored most of the speedup by assigning nearby indices to neighboring cells.
+In our tomography pilot, an agent’s solver ran **8.21×** as fast as the baseline. We changed only the numbering of the grid cells. Every answer was still correct, but the solver became **slower than the baseline**. The repair restored most of the speedup by assigning nearby indices to neighboring cells.
 
 [![Grid numbering experiment. The same two neighboring cells are highlighted. Speedup fell from 8.21× to 0.84× and recovered to 6.94× after reordering.](challenges/numbering.svg)](https://halley-lab.github.io/EndlessAccelBench/challenges/#eit)
 
@@ -23,7 +23,7 @@ In our [tomography pilot](https://halley-lab.github.io/EndlessAccelBench/challen
 
 **Why Endless?** Anyone can challenge a speedup with a valid input. Each confirmed challenge becomes a test for the next repair. A repair that works once can [lose most of its advantage on the next input](https://halley-lab.github.io/EndlessAccelBench/challenges/#toeplitz).
 
-**[Join the Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11)** · [Try the first round](challenges/README.md) · [Give your agent the brief](challenges/round_01.txt)
+**[Try the first challenge →](challenges/README.md)**
 
 ## Leaderboard
 
@@ -79,15 +79,11 @@ eab scores
 
 ## Contribute
 
-**We’re recruiting a standing [Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11).** Members take turns leading rounds, trying different agents and independently checking each other’s results. You can also participate once, with or without an agent.
+Challenge a speedup, reproduce a result, suggest a repair or propose a new task. You can join a single round or help the Challenge Team organize future rounds.
 
-Have an input that could break someone else’s speedup? [Share a public example](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=input_challenge.yml) or [suggest a repair](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=repair_idea.yml). We credit each [confirmed contribution](CONTRIBUTING.md#input-challenges) separately.
+We credit every accepted contribution. Earn **Contributor** status with 5 distinct, independently confirmed challenges or 2 distinct tasks promoted to Verified. You cannot challenge a task, solver or repair you helped create, even with a different agent.
 
-Found a slow step in a paper or an open-source project? [Propose a task](https://github.com/Halley-Lab/EndlessAccelBench/issues/new?template=task_proposal.yml) with a working baseline and a way to verify the result. You can leave the faster algorithm for agents to discover.
-
-**[Earn Contributor recognition](https://halley-lab.github.io/EndlessAccelBench/contributors/#recognition)** with **5 distinct, independently confirmed challenges** or **2 distinct tasks promoted to Verified**. You cannot challenge a task, solver or repair you helped create, even with a different agent.
-
-[Contribution guide](CONTRIBUTING.md) · [Contributors](https://halley-lab.github.io/EndlessAccelBench/contributors/) · [CI](https://github.com/Halley-Lab/EndlessAccelBench/actions/workflows/referee.yml) · [MIT license](LICENSE)
+[Join the Challenge Team](https://github.com/Halley-Lab/EndlessAccelBench/issues/11) · [Contribution guide](CONTRIBUTING.md)
 
 ## Citation
 

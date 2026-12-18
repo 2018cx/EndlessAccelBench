@@ -60,7 +60,7 @@ def generate_group(seed, group, index):
 
 def generate_holdout_group(seed, group, index):
     rng = np.random.default_rng(seed)
-    size = (4500, 11000, 21000)[index % 3]
+    size = (6000, 14000, 28000)[index % 3]
     return _instance(rng, int(rng.integers(size, size + 400)), int(rng.integers(13, 23)),
                      group, rng.uniform(0.05, 0.11))
 

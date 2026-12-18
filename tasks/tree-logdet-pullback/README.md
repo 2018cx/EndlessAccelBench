@@ -58,7 +58,8 @@ an independent set of one-child vertices, batching the 3-by-3 pivots and
 all observation columns. A removed one-child vertex leaves a shortcut
 between its two neighbors. The reverse sweep uses the covariance on this
 shortcut to recover both original edge blocks and the vertex variance.
-Finally, one small Cholesky factor handles the low-rank update. For fixed
+Finally, two triangular solves reuse one small Cholesky factor for the
+low-rank update. For fixed
 block size, the update costs O(n r^2 + r^3), with O(n r + r^2) storage.
 
 The schedule draws on Miller and Reif, [Parallel Tree Contraction](https://doi.org/10.1109/SFCS.1985.43)
@@ -76,3 +77,4 @@ available through worked_sample() in tests/task.py.
 
 Original proposal: @2018cx with Dot (GPT-6.3 Astra, persistent).
 Revision: @2018cx with Codex (GPT-6.3 Astra, medium).
+Local screening: DeepSeek V4.1 Flash and GPT-6.2 Sol (high).

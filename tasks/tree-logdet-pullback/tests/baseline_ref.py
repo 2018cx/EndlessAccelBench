@@ -1,5 +1,6 @@
 """Batched tree contraction, selected inversion and a dense low-rank update."""
 import numpy as np
+from scipy.linalg import solve_triangular
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import breadth_first_order
 
@@ -79,8 +80,9 @@ def solve(inp):
 
     X = rhs.reshape(3*n, r)
     L = np.linalg.cholesky(np.eye(r) + U.T @ X)
-    Y = np.linalg.solve(L, X.T)
-    response = 2 * np.linalg.solve(L.T, Y).T
+    Y = solve_triangular(L, X.T, lower=True, check_finite=False)
+    response = solve_triangular(L, Y, lower=True, trans="T", check_finite=False).T
+    response *= 2
     Y = Y.T.reshape(n, 3, r)
     cross = np.where(forward[:, None, None], edge[child], tr(edge[child]))
     return {"logdet": float(logdet + 2*np.log(L.diagonal()).sum()),

@@ -83,9 +83,11 @@ The weighted-union approach in Section 5 also suggests reusing large
 subtrees, provided the reverse pass can recover each child's allocation
 after clipping and tariff splits.
 
-Each tariff regime has five progressive scales. Holdouts increase tree
+Each tariff regime has five progressive scales with a second independent
+draw at the largest scale. Holdouts increase tree
 size and route capacity and change branching and price granularity.
 The two-warehouse example in instruction.md is executable via worked_sample().
 
 Original: @2018cx with Dot (GPT-6.3 Astra, persistent).
 Revision: @2018cx with Codex (GPT-6.3 Astra, medium).
+Screening and baseline optimization: DeepSeek V4.1 Flash and GPT-6.2 Sol (high).

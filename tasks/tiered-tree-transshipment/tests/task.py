@@ -3,7 +3,7 @@
 import numpy as np
 
 MODE = "speedup"
-CASES = 10
+CASES = 12
 ROUNDS = 5
 TIME_LIMIT_S = 35.0
 TIMING_GROUPS = ("spot", "contract")
@@ -48,7 +48,7 @@ def worked_sample():
 
 def generate_group(seed, group, index):
     rng = np.random.default_rng(seed)
-    n = (1000, 2500, 4000, 6000, 8000)[index % 5] + int(rng.integers(300))
+    n = (1000, 2500, 4000, 6000, 8000, 8000)[index % 6] + int(rng.integers(300))
     if group == "spot":
         return _instance(rng, n, int(rng.integers(105, 151)), 5, 2500)
     return _instance(rng, n, int(rng.integers(145, 190)), 4, 2)
@@ -56,7 +56,7 @@ def generate_group(seed, group, index):
 
 def generate_holdout_group(seed, group, index):
     rng = np.random.default_rng(seed)
-    n = (15000, 28000, 37000, 44000, 49000)[index % 5] + int(rng.integers(1000))
+    n = (25000, 33000, 41000, 46000, 49000, 49000)[index % 6] + int(rng.integers(1000))
     if group == "spot":
         return _instance(rng, n, int(rng.integers(300, 451)), 6, 6751)
     return _instance(rng, n, int(rng.integers(400, 513)), 3, 1)
